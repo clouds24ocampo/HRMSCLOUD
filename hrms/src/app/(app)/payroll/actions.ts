@@ -12,7 +12,9 @@ import { calculatePeriod } from "@/lib/payroll-data";
 import { getOrgSettings } from "@/lib/settings";
 import { ROLES } from "@/lib/roles";
 import { daysBetween, dbDate, keyOfDbDate, dayKey } from "@/lib/time";
-import { teamActivity } from "@/lib/pay-breakdown";
+import { teamActivity, type ActivityDay } from "@/lib/pay-breakdown";
+import { toDayItems } from "@/lib/payroll-days";
+import type { ActivityDayItem } from "./[id]/PeriodPeopleTable";
 import { newPenaltyRows } from "@/lib/attendance-penalties";
 import type { FormState } from "@/app/login/actions";
 
@@ -285,4 +287,33 @@ export async function autoDeductAttendancePenalties(periodId: string): Promise<F
   await audit(me.id, "payroll.penalties_autodeducted", "PayrollPeriod", periodId, { count: toCreate.length }, me.organizationId);
   done(periodId);
   return { ok: `Successfully audited and deducted ${toCreate.length} attendance infraction penalties with full timestamp trace. Payroll updated!` };
+}
+
+// One person's days of a pay period (time stamps, tags, pay), for whoever may see payroll. Both screens that show them
+// load them when a row is opened instead of receiving everyone's days with the page.
+async function personActivity(periodId: string, employeeId: string) {
+  const me = await requirePerm("/payroll", "payroll.view");
+  const [period, person] = await Promise.all([
+    prisma.payrollPeriod.findFirst({ where: { id: periodId, organizationId: me.organizationId }, select: { startDate: true, endDate: true } }),
+    prisma.employee.findFirst({ where: { id: employeeId, organizationId: me.organizationId }, select: { id: true } }),
+  ]);
+  if (!period || !person) return [];
+  const settings = await getOrgSettings(me.organizationId);
+  const today = dayKey(new Date(), settings.timezone);
+  const map = await teamActivity(me.organizationId, [employeeId], keyOfDbDate(period.startDate), keyOfDbDate(period.endDate), today, {
+    timezone: settings.timezone,
+    graceMinutes: settings.graceMinutes,
+    daysPerYear: settings.daysPerYear,
+    hoursPerDay: settings.hoursPerDay,
+    otMultiplierBp: settings.otMultiplierBp,
+  });
+  return map.get(employeeId) ?? [];
+}
+
+export async function loadPersonDays(periodId: string, employeeId: string): Promise<ActivityDayItem[]> {
+  return toDayItems(await personActivity(periodId, employeeId));
+}
+
+export async function loadStandingDays(periodId: string, employeeId: string): Promise<ActivityDay[]> {
+  return personActivity(periodId, employeeId);
 }

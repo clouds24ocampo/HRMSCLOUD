@@ -86,22 +86,22 @@ export function MandatedBenefitsBar({ deductStatutory, className = "" }: Props) 
           >
             <span>🛡️</span>
             <span>{pending && isDeducting ? "Updating…" : "Deduct Mandated Benefits"}</span>
-            {isDeducting && <span className="rounded-full bg-white/20 px-1.5 py-0.2 text-[10px] font-bold">Active</span>}
+            {isDeducting && <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold">Active</span>}
           </button>
 
           <button
             type="button"
             disabled={pending || !isDeducting}
             onClick={() => handleToggle(false)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition active:scale-95 disabled:cursor-default ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs transition active:scale-95 disabled:cursor-default ${
               !isDeducting
                 ? "bg-warning/20 text-warning shadow-sm ring-2 ring-warning/30 font-bold"
-                : "border border-line bg-surface text-muted hover:border-brand hover:text-ink disabled:opacity-50"
+                : "border border-line bg-surface font-semibold text-muted hover:border-brand hover:text-ink disabled:opacity-50"
             }`}
           >
             <span>👁️</span>
             <span>{pending && !isDeducting ? "Updating…" : "Show Only (Do Not Deduct)"}</span>
-            {!isDeducting && <span className="rounded-full bg-warning/20 px-1.5 py-0.2 text-[10px] font-bold">Active</span>}
+            {!isDeducting && <span className="rounded-full bg-warning/20 px-1.5 py-0.5 text-[10px] font-bold">Active</span>}
           </button>
         </div>
       </div>
@@ -119,7 +119,7 @@ export function MandatedBenefitsBar({ deductStatutory, className = "" }: Props) 
             <div className="min-w-0">
               <p className="text-xs font-bold leading-tight text-ink">{item.name}</p>
               <p className="truncate text-[11px] text-muted">{item.desc}</p>
-              <span className={`inline-block mt-0.5 text-[10px] font-medium ${isDeducting ? "text-success font-semibold" : "text-muted"}`}>
+              <span className={`inline-block mt-0.5 text-[10px] ${isDeducting ? "text-success font-semibold" : "text-muted font-medium"}`}>
                 {isDeducting ? "Deductible" : "Informational"}
               </span>
             </div>

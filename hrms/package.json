@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "serve": "node scripts/dev.mjs --fast",
     "build": "next build",
     "start": "node scripts/ensure-db.mjs && next start -H 0.0.0.0 -p 3300",
     "lint": "eslint",

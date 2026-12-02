@@ -142,6 +142,7 @@ export async function ensureHandbook(organizationId: string, companyName: string
   if (existing.length > 0) return;
 
   await prisma.handbookSection.createMany({
+    skipDuplicates: true, // two first visits at once must not crash on the same chapter
     data: DEFAULT_HANDBOOK_SECTIONS.map((sec) => ({
       organizationId,
       sortOrder: sec.sortOrder,

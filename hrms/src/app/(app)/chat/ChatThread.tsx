@@ -2,9 +2,11 @@
 
 import { Icon, ICON_INLINE } from "@/components/Icon";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { fetchMessages, sendAttachment, sendMessage, type ChatMessage } from "./actions";
+import { sendAttachment, sendMessage, type ChatMessage } from "./actions";
 
-const time = (iso: string) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+// In the company's time zone, so the server's HTML and every browser agree (the browser's own zone made the page fail to hydrate
+// on a server running in UTC).
+const time = (iso: string, timeZone: string) => new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
 const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const FILE_ACCEPT = ".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.pptx,.txt,.csv";
@@ -21,7 +23,7 @@ export function CallButtons({ conversationId, name }: { conversationId: string; 
 }
 
 // Messages arrive by polling every 2 s while the tab is visible. Sending shows the message right away.
-export function ChatThread({ conversationId, initial }: { conversationId: string; initial: ChatMessage[] }) {
+export function ChatThread({ conversationId, initial, timezone }: { conversationId: string; initial: ChatMessage[]; timezone: string }) {
   const [messages, setMessages] = useState(initial);
   const [text, setText] = useState("");
   const [error, setError] = useState<string>();
@@ -33,9 +35,13 @@ export function ChatThread({ conversationId, initial }: { conversationId: string
   useEffect(() => {
     const t = setInterval(async () => {
       if (document.visibilityState !== "visible") return;
-      const fresh = await fetchMessages(conversationId, lastAt).catch(() => null);
+      const q = new URLSearchParams({ c: conversationId, ...(lastAt && { after: lastAt }) });
+      const fresh = await fetch(`/api/chat/messages?${q}`, { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<{ messages: ChatMessage[] }>) : null))
+        .then((d) => d?.messages ?? null)
+        .catch(() => null);
       if (fresh?.length) setMessages((m) => [...m, ...fresh.filter((f) => !m.some((x) => x.id === f.id))]);
-    }, 2000);
+    }, 3000);
     return () => clearInterval(t);
   }, [conversationId, lastAt]);
 
@@ -70,7 +76,7 @@ export function ChatThread({ conversationId, initial }: { conversationId: string
   };
 
   return (
-    <div className="flex h-[calc(100dvh-19rem)] min-h-[20rem] flex-col md:h-[65vh]">
+    <div className="flex h-[calc(100dvh-19rem)] min-h-80 flex-col md:h-[65vh]">
       <div className="flex-1 space-y-2 overflow-y-auto p-4" aria-live="polite" aria-label="Messages">
         {messages.length === 0 && <p className="text-center text-sm text-muted">No messages yet. Say hello.</p>}
         {messages.map((m) => (
@@ -83,7 +89,7 @@ export function ChatThread({ conversationId, initial }: { conversationId: string
                 <a href={`/chat/file/${m.id}`} download className="mb-1 flex items-center gap-2 rounded-lg bg-black/10 px-2.5 py-2 font-medium underline-offset-2 hover:underline"><Icon name="file" className={ICON_INLINE} /><span className="min-w-0 truncate">{m.file.name}</span><span className="shrink-0 text-xs opacity-80">{size(m.file.size)}</span></a>
               ))}
               {m.body && <p className="whitespace-pre-wrap wrap-break-word">{m.body}</p>}
-              <p className={`mt-0.5 text-[11px] ${m.mine ? "opacity-80" : "text-muted"}`}>{m.mine ? "" : `${m.sender} · `}{time(m.at)}</p>
+              <p className={`mt-0.5 text-[11px] ${m.mine ? "opacity-80" : "text-muted"}`}>{m.mine ? "" : `${m.sender} · `}{time(m.at, timezone)}</p>
             </div>
           </div>
         ))}

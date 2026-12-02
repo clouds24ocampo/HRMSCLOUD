@@ -3,7 +3,7 @@
 import { Icon } from "@/components/Icon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mediaErrorMessage } from "@/lib/media-error";
-import { answerCall, callState, endCall, pollIncoming, startCall, type IncomingCall } from "@/app/(app)/chat/actions";
+import { answerCall, callState, endCall, startCall, type IncomingCall } from "@/app/(app)/chat/actions";
 
 // One-to-one voice and video calls (WebRTC). Mounted once in the app layout, so a call rings on whatever page you are on.
 // Pages start a call with: window.dispatchEvent(new CustomEvent("hrms:call", { detail: { conversationId, kind, name } }))
@@ -110,14 +110,18 @@ export function CallManager() {
     return () => window.removeEventListener("hrms:call", onCall);
   }, [cleanup]);
 
-  // Incoming: check every 3 s while idle and the tab is visible.
+  // Incoming: check every 5 s while idle and the tab is visible, through a small GET (a server action here would queue in
+  // front of the person's clicks, on every page, in every open tab).
   useEffect(() => {
     if (phase.s !== "idle") return;
     const t = setInterval(async () => {
       if (document.visibilityState !== "visible") return;
-      const c = await pollIncoming().catch(() => null);
+      const c = await fetch("/api/calls/incoming", { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<{ call: IncomingCall | null }>) : null))
+        .then((d) => d?.call ?? null)
+        .catch(() => null);
       if (c) setPhase({ s: "incoming", call: c });
-    }, 3000);
+    }, 5000);
     return () => clearInterval(t);
   }, [phase.s]);
 

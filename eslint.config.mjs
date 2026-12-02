@@ -1,9 +1,14 @@
 import hrmsConfig from "./hrms/eslint.config.mjs";
 
-export default [
+const rootEslintConfig = [
   ...hrmsConfig,
   {
     ignores: [
+      ".agents/**",
+      ".claude/**",
+      ".codex/**",
+      ".impeccable/**",
+      "graphify-out/**",
       "worksync-kit/**",
       "backups/**",
       "docs/**",
@@ -13,3 +18,5 @@ export default [
     ],
   },
 ];
+
+export default rootEslintConfig;

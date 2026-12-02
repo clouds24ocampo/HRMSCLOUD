@@ -16,6 +16,7 @@ import {
 } from "../PayrollForms";
 import { MandatedBenefitsBar } from "../MandatedBenefitsBar";
 import { PeriodPeopleTable, type PeriodPersonRow } from "./PeriodPeopleTable";
+import { punchCount, workedDayCount } from "@/lib/payroll-days";
 import { AutoDeductPenaltiesButton } from "./AutoDeductPenaltiesButton";
 import { checkCutoffDtrApprovals } from "@/lib/dtr-approval";
 
@@ -185,32 +186,6 @@ export default async function PeriodPage({
     );
     const rawDays = activityMap.get(s.employeeId) ?? [];
 
-    const days = rawDays.map((d) => ({
-      day: d.day,
-      status: d.status,
-      workedMinutes: d.workedMinutes,
-      paidMinutes: d.paidMinutes,
-      approvedOtMinutes: d.approvedOtMinutes,
-      overtimeMinutes: d.overtimeMinutes,
-      lateMinutes: d.lateMinutes,
-      undertimeMinutes: d.undertimeMinutes,
-      breakMinutes: d.breakMinutes,
-      dayCents: d.dayCents,
-      stamps: d.stamps.map((st) => ({
-        id: st.id,
-        at: st.at.toISOString(),
-        type: st.type,
-        name: st.name,
-        icon: st.icon,
-        issue: st.issue,
-        source: st.source,
-        note: st.note,
-        device: st.device,
-        lat: st.lat,
-        lng: st.lng,
-      })),
-    }));
-
     return {
       payslipId: s.id,
       employeeId: s.employeeId,
@@ -225,7 +200,9 @@ export default async function PeriodPage({
       deductionsCents: s.deductionsCents,
       netCents: s.netCents,
       warnings: warnFor(s.inputs),
-      days,
+      workedDays: workedDayCount(rawDays),
+      punches: punchCount(rawDays),
+      days: [], // the day-by-day details load when someone opens this person's row (they were 4 MB for 60 people)
     };
   });
 
@@ -394,6 +371,7 @@ export default async function PeriodPage({
               </div>
             </div>
             <PeriodPeopleTable
+              periodId={p.id}
               people={peopleRows}
               timezone={settings.timezone}
             />

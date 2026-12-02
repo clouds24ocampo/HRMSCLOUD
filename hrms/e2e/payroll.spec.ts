@@ -257,7 +257,7 @@ test("payroll: an overlapping period is refused, CSV is HR-only", async ({ page 
   await page.getByLabel("Name", { exact: true }).fill("Overlap");
   await page.getByLabel("Starts").fill(addDays(p1Start, 5));
   await page.getByLabel("Ends").fill(addDays(p1Start, 20));
-  await page.getByLabel("Pay day").fill(addDays(p1Start, 25));
+  await page.getByLabel("Pay day", { exact: true }).fill(addDays(p1Start, 25));
   await page.getByRole("button", { name: "Create pay period" }).click();
   await expect(page.locator("p[role=alert]")).toContainText("overlap");
 
@@ -303,7 +303,7 @@ test("overtime: only approved overtime is paid, and adjustments are applied on r
   await hr.getByLabel("Name", { exact: true }).fill("Second half");
   await hr.getByLabel("Starts").fill(p2Start);
   await hr.getByLabel("Ends").fill(p2End);
-  await hr.getByLabel("Pay day").fill(addDays(p2End, 3));
+  await hr.getByLabel("Pay day", { exact: true }).fill(addDays(p2End, 3));
   await hr.getByRole("button", { name: "Create pay period" }).click();
   await expect(hr).toHaveURL(/\/payroll\/[a-z0-9]+$/);
   await hr.getByRole("button", { name: "Calculate payroll" }).click();

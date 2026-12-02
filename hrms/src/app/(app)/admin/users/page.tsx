@@ -13,6 +13,9 @@ export default async function UsersPage() {
     orgRoles(me.organizationId),
   ]);
 
+  // Every row gets the role list: send names only, not every role's full permission list (that made this page over 1 MB).
+  const roleChoices = roles.map((r) => ({ id: r.id, name: r.name }));
+
   return (
     <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[1fr_20rem]">
       <section className="min-w-0 lg:order-1">
@@ -40,7 +43,7 @@ export default async function UsersPage() {
                       {u.id !== me.id && <span className="text-muted transition group-open:rotate-90" aria-hidden>▸</span>}
                     </span>
                   </summary>
-                  {u.id !== me.id && <UserManage user={u} roles={roles} extras={u.grants.length} removed={u.revokes.length} />}
+                  {u.id !== me.id && <UserManage user={u} roles={roleChoices} extras={u.grants.length} removed={u.revokes.length} />}
                 </details>
               </li>
             ))}
@@ -48,7 +51,7 @@ export default async function UsersPage() {
         )}
       </section>
       <aside className="lg:order-2">
-        <CreateUserForm roles={roles.map((r) => ({ id: r.id, name: r.name }))} />
+        <CreateUserForm roles={roleChoices} />
       </aside>
     </div>
   );

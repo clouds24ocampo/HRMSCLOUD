@@ -23,7 +23,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-export default {
+const vitestConfig = {
   cacheDir: path.resolve(__dirname, "hrms/node_modules/.vite"),
   resolve: {
     alias: {
@@ -40,3 +40,5 @@ export default {
     ],
   },
 };
+
+export default vitestConfig;

@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- private/dynamic pictures behind verified routes */
 import { useEffect, useRef, useState, useMemo } from "react";
 import { PrintCardBackdropSvg } from "./PrintCardBackdropSvg";
+import { cleanLogoDataUrl, drawImageContain } from "@/lib/logo-bg-remover";
 
 export type IdCardData = {
   org: string;
@@ -249,7 +250,28 @@ export function IdCard({
   const defaultSvgLogo = `data:image/svg+xml,${encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M20 2 36 11v18L20 38 4 29V11z" fill="none" stroke="#35d0ff" stroke-width="2.6"/><circle cx="20" cy="20" r="8" fill="none" stroke="#fff" stroke-width="3.2"/><path d="m24 24 7 7" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>'
   )}`;
-  const logoSrc = d.logoUrl || defaultSvgLogo;
+  const rawLogoSrc = d.logoUrl || defaultSvgLogo;
+  const [cleanedLogo, setCleanedLogo] = useState<{ forSrc: string; dataUrl: string; hasAlpha: boolean } | null>(null);
+
+  // Automatically strip square black/white/solid backdrops so the company logo embeds seamlessly onto the card.
+  useEffect(() => {
+    if (!d.logoUrl) return;
+    let active = true;
+    cleanLogoDataUrl(rawLogoSrc).then(({ dataUrl, cleaned, bgType }) => {
+      if (!active) return;
+      setCleanedLogo({
+        forSrc: rawLogoSrc,
+        dataUrl: cleaned ? dataUrl : rawLogoSrc,
+        hasAlpha: cleaned || bgType === "transparent",
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [rawLogoSrc, d.logoUrl]);
+
+  const logoSrc = d.logoUrl && cleanedLogo?.forSrc === rawLogoSrc ? cleanedLogo.dataUrl : rawLogoSrc;
+  const logoHasAlpha = !d.logoUrl ? true : cleanedLogo?.forSrc === rawLogoSrc ? cleanedLogo.hasAlpha : false;
 
   // 300 DPI High Resolution Canvas Exporter
   const renderCardToCanvas = async (side: "front" | "back"): Promise<HTMLCanvasElement | null> => {
@@ -333,8 +355,8 @@ export function IdCard({
       try {
         const wmBg = await loadImg(logoSrc);
         ctx.save();
-        ctx.globalAlpha = 0.16;
-        ctx.drawImage(wmBg, W / 2 - 380, 520, 760, 760);
+        ctx.globalAlpha = 0.15;
+        drawImageContain(ctx, wmBg, W / 2 - 380, 520, 760, 760);
         ctx.restore();
       } catch {}
     }
@@ -364,10 +386,14 @@ export function IdCard({
       ctx.fillText((d.position || "—").toUpperCase(), 0, 0);
       ctx.restore();
 
-      // Brand Logo
+      // Brand Logo (embedded transparently without square frame)
       try {
         const logoImg = await loadImg(logoSrc);
-        ctx.drawImage(logoImg, 90, 60, 210, 210);
+        ctx.save();
+        ctx.shadowColor = "rgba(0,0,0,0.45)";
+        ctx.shadowBlur = 16;
+        drawImageContain(ctx, logoImg, 90, 60, 210, 210);
+        ctx.restore();
       } catch {}
 
       // Brand text
@@ -457,23 +483,14 @@ export function IdCard({
       ctx.textAlign = "center";
       ctx.fillText("SECURE · DIGITAL ID", qx + qw / 2, qy + qh + 45);
 
-      // Prominent Holographic Company Logo Emblem (Right of QR)
+      // Prominent Embedded Holographic Company Logo Emblem (Right of QR, no square backdrop)
       if (logoSrc) {
         try {
           const wmLogo = await loadImg(logoSrc);
           ctx.save();
-          ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
-          ctx.lineWidth = 4;
-          drawRoundRect(610, 1200, 460, 460, 45);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-
-          ctx.save();
           ctx.shadowColor = d.accentColor || "#35d0ff";
-          ctx.shadowBlur = 35;
-          ctx.drawImage(wmLogo, 645, 1235, 390, 390);
+          ctx.shadowBlur = 28;
+          drawImageContain(ctx, wmLogo, 645, 1235, 390, 390);
           ctx.restore();
 
           ctx.fillStyle = d.accentColor || "#35d0ff";
@@ -524,7 +541,7 @@ export function IdCard({
       // Top Brand Small
       try {
         const logoImg = await loadImg(logoSrc);
-        ctx.drawImage(logoImg, W / 2 - 250, 60, 130, 130);
+        drawImageContain(ctx, logoImg, W / 2 - 250, 60, 130, 130);
       } catch {}
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 52px Orbitron, sans-serif";
@@ -895,27 +912,35 @@ export function IdCard({
 
         .quantum-id-wrapper .hl-emblem {
           position: absolute;
-          left: 148px;
+          left: 144px;
+          right: 20px;
           top: 280px;
-          width: 108px;
-          height: 108px;
-          border-radius: 12px;
-          border: 1px solid rgba(255, 255, 255, 0.2);
-          background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.45));
+          height: 110px;
+          background: transparent;
+          border: none;
           display: flex;
+          flex-direction: column;
           align-items: center;
           justify-content: center;
-          padding: 8px;
-          box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), 0 0 18px color-mix(in srgb, var(--ac) 28%, transparent);
           transform: translateZ(24px);
-          overflow: hidden;
+          pointer-events: none;
         }
 
         .quantum-id-wrapper .hl-emblem-img {
-          width: 100%;
-          height: 100%;
+          width: 88px;
+          height: 88px;
           object-fit: contain;
-          filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
+          background: transparent;
+          filter: drop-shadow(0 0 12px color-mix(in srgb, var(--ac) 55%, transparent)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+        }
+
+        .quantum-id-wrapper .hl-emblem-cap {
+          margin-top: 5px;
+          font-size: 7.5px;
+          font-weight: 700;
+          letter-spacing: .22em;
+          color: var(--ac);
+          text-transform: uppercase;
         }
 
         .quantum-id-wrapper .brand {
@@ -1447,7 +1472,7 @@ export function IdCard({
         <div
           className="card"
           ref={cardRef}
-          data-a={logoSrc ? "1" : "0"}
+          data-a={logoSrc && logoHasAlpha ? "1" : "0"}
           data-o={logoOutline ? "true" : undefined}
         >
           {/* Physical 6 Depth Slab Layers */}
@@ -1543,9 +1568,10 @@ export function IdCard({
               </b>
             </div>
 
-            {/* Prominent Holographic Company Logo Emblem (Right of QR) */}
+            {/* Prominent Embedded Holographic Company Logo Emblem (Right of QR, no square box) */}
             <div className="hl-emblem">
               <img src={logoSrc} alt="Company logo emblem" className="hl-emblem-img" />
+              <span className="hl-emblem-cap">OFFICIAL CREDENTIAL</span>
             </div>
 
             {/* UV Watermark on Front */}
@@ -1777,7 +1803,7 @@ export function IdCard({
           {/* Print Front Card */}
           <div
             className="print-card-box card"
-            data-a={logoSrc ? "1" : "0"}
+            data-a={logoSrc && logoHasAlpha ? "1" : "0"}
             data-o={logoOutline ? "true" : undefined}
           >
             <div className="face front" style={{ transform: "none", position: "relative", width: "280px", height: "440px" }}>
@@ -1852,7 +1878,7 @@ export function IdCard({
           {/* Print Back Card */}
           <div
             className="print-card-box card"
-            data-a={logoSrc ? "1" : "0"}
+            data-a={logoSrc && logoHasAlpha ? "1" : "0"}
             data-o={logoOutline ? "true" : undefined}
           >
             <div className="face back" style={{ transform: "none", position: "relative", width: "280px", height: "440px" }}>

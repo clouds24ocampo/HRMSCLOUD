@@ -2,6 +2,7 @@
 // so a report can never disagree with the screen it summarizes.
 import { prisma } from "@/lib/prisma";
 import { loadDtr } from "@/lib/dtr-data";
+import { mapLimit } from "@/lib/pool";
 import type { Actor } from "@/lib/scope";
 
 export type AttendanceRow = {
@@ -27,7 +28,7 @@ export type AttendanceRow = {
   productivityRate: number;
 };
 
-// ponytail: one DTR load per person. Fine for a few hundred people; precompute daily rows if a report needs thousands.
+// One DTR load per person, eight at a time. Fine for a few hundred people; precompute daily rows if a report needs thousands.
 export async function attendanceSummary(me: Actor, myEmployeeId: string, from: string, to: string, tz: string, grace: number): Promise<AttendanceRow[]> {
   const people = await prisma.employee.findMany({
     where: { organizationId: me.organizationId, status: { in: ["ACTIVE", "ON_LEAVE", "SUSPENDED"] } },
@@ -35,9 +36,10 @@ export async function attendanceSummary(me: Actor, myEmployeeId: string, from: s
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     take: 300,
   });
+  // A few people at a time (each needs its own batch of queries): the same answer in a fraction of the time.
+  const loaded = await mapLimit(people, 8, async (p) => ({ p, d: await loadDtr(me, myEmployeeId, p.id, from, to, tz, grace) }));
   const out: AttendanceRow[] = [];
-  for (const p of people) {
-    const d = await loadDtr(me, myEmployeeId, p.id, from, to, tz, grace);
+  for (const { p, d } of loaded) {
     if (!d) continue;
     const r = d.rows;
     const prodSec = r.reduce((n, x) => n + (x.productiveSeconds ?? 0), 0);

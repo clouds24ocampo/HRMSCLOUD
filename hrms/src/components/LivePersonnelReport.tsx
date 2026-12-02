@@ -141,7 +141,7 @@ export function LivePersonnelReport({
   const [selectedDept, setSelectedDept] = useState<string>("ALL");
   const [viewMode, setViewMode] = useState<"GRID" | "TABLE">("GRID");
   const [expandedPunches, setExpandedPunches] = useState<Record<string, boolean>>({});
-  const [lastSynced, setLastSynced] = useState<string>(() => new Date().toLocaleTimeString());
+  const [lastSynced, setLastSynced] = useState<string>(""); // set after a sync: the time at render differs between server and browser
 
   // Second-by-second ticker for live elapsed duration
   useEffect(() => {
@@ -154,6 +154,7 @@ export function LivePersonnelReport({
   // Periodic auto-refresh every 20 seconds to sync server punch updates
   useEffect(() => {
     const autoSync = setInterval(() => {
+      if (document.visibilityState !== "visible") return; // nobody is looking: do not redo the page for nothing
       startTransition(() => {
         router.refresh();
         setLastSynced(new Date().toLocaleTimeString());
@@ -246,7 +247,7 @@ export function LivePersonnelReport({
                 LIVE PERSONNEL REPORT
               </span>
               {/* Clock text differs by a second between the server render and the phone: React keeps the phone's. */}
-              <span suppressHydrationWarning className="text-xs text-muted">· Auto-syncs every 20s (last: {lastSynced})</span>
+              <span suppressHydrationWarning className="text-xs text-muted">· Auto-syncs every 20s (last: {lastSynced || "just now"})</span>
             </div>
             <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
               Real-Time Workforce & Attendance

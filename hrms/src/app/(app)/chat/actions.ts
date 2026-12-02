@@ -7,13 +7,12 @@ import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { sniffChatFile } from "@/lib/chat-files";
 import { MAX_BYTES, safeName, saveFile } from "@/lib/documents";
+import { RING_MS, incomingCallFor, isMember, messagesSince, toChatMessage, type ChatMessage, type IncomingCall } from "@/lib/chat-data";
 
 // Chat and calls stay inside one organization. Every action checks that the caller is a member of the conversation.
 type Me = Awaited<ReturnType<typeof requireUser>>;
 
-async function member(me: Me, conversationId: string) {
-  return prisma.conversationMember.findFirst({ where: { conversationId, userId: me.id, conversation: { organizationId: me.organizationId } } });
-}
+const member = isMember;
 
 // Opens (or creates) the one-to-one chat with a colleague.
 export async function openDirect(userId: string) {
@@ -30,13 +29,7 @@ export async function openDirect(userId: string) {
   redirect(`/chat/${c.id}`);
 }
 
-export type ChatMessage = { id: string; body: string; at: string; mine: boolean; sender: string; file?: { name: string; size: number; image: boolean } };
-
-type MessageRow = { id: string; body: string; createdAt: Date; senderId: string; attachmentName: string | null; attachmentMime: string | null; attachmentSize: number | null };
-const toChatMessage = (m: MessageRow, me: Me, sender: string): ChatMessage => ({
-  id: m.id, body: m.body, at: m.createdAt.toISOString(), mine: m.senderId === me.id, sender,
-  ...(m.attachmentName ? { file: { name: m.attachmentName, size: m.attachmentSize ?? 0, image: !!m.attachmentMime?.startsWith("image/") } } : {}),
-});
+export type { ChatMessage };
 
 export async function sendMessage(conversationId: string, body: string): Promise<{ error?: string; message?: ChatMessage }> {
   const me = await requireUser("/chat");
@@ -79,24 +72,13 @@ export async function sendAttachment(conversationId: string, form: FormData): Pr
 // New messages since `after` (an ISO time), oldest first. Reading them marks the conversation read.
 export async function fetchMessages(conversationId: string, after?: string): Promise<ChatMessage[] | null> {
   const me = await requireUser("/chat");
-  if (!(await member(me, conversationId))) return null;
-  const since = after && !Number.isNaN(Date.parse(after)) ? new Date(after) : undefined;
-  const rows = await prisma.message.findMany({
-    where: { conversationId, ...(since ? { createdAt: { gt: since } } : {}) },
-    include: { sender: { select: { name: true } } },
-    orderBy: { createdAt: since ? "asc" : "desc" },
-    take: 200,
-  });
-  const list = since ? rows : rows.reverse();
-  if (list.length) await prisma.conversationMember.updateMany({ where: { conversationId, userId: me.id }, data: { lastReadAt: new Date() } });
-  return list.map((m) => toChatMessage(m, me, m.sender.name));
+  return messagesSince(me, conversationId, after);
 }
 
 // ───────────── Calls (WebRTC signalling) ─────────────
 // The browsers gather their network candidates before sending, so one offer and one answer are all the server relays.
 
 const sdp = z.string().min(20).max(100_000);
-const RING_MS = 20_000; // an unanswered call stops ringing (and its pop-up goes away) after this long
 
 export async function startCall(conversationId: string, kind: "VOICE" | "VIDEO", offer: string): Promise<{ id?: string; error?: string }> {
   const me = await requireUser("/chat");
@@ -111,16 +93,12 @@ export async function startCall(conversationId: string, kind: "VOICE" | "VIDEO",
   return { id: c.id };
 }
 
-export type IncomingCall = { id: string; kind: "VOICE" | "VIDEO"; caller: string; offer: string; conversationId: string };
+export type { IncomingCall };
 
-// Polled by every open page: is someone calling me? Calls nobody answered in time become missed.
+// Is someone calling me? (The browser asks through /api/calls/incoming now; this stays for anything that calls it directly.)
 export async function pollIncoming(): Promise<IncomingCall | null> {
   const me = await requireUser("/chat");
-  await prisma.callSession.updateMany({ where: { calleeId: me.id, status: "RINGING", createdAt: { lt: new Date(Date.now() - RING_MS) } }, data: { status: "MISSED", endedAt: new Date() } });
-  const c = await prisma.callSession.findFirst({ where: { calleeId: me.id, status: "RINGING", organizationId: me.organizationId }, orderBy: { createdAt: "desc" } });
-  if (!c?.offer) return null;
-  const caller = await prisma.user.findUnique({ where: { id: c.callerId }, select: { name: true } });
-  return { id: c.id, kind: c.kind, caller: caller?.name ?? "Someone", offer: c.offer, conversationId: c.conversationId };
+  return incomingCallFor(me);
 }
 
 async function myCall(me: Me, id: string) {

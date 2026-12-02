@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/money";
 import { formatDay, formatDuration, formatTime } from "@/lib/time";
 import { StampIcon } from "@/components/Icon";
 import { mapUrl } from "@/lib/locale";
+import { loadPersonDays } from "../actions";
 
 export type ActivityStampItem = {
   id: string;
@@ -50,20 +51,28 @@ export type PeriodPersonRow = {
   deductionsCents: number;
   netCents: number;
   warnings: string[];
-  days: ActivityDayItem[];
+  workedDays: number;
+  punches: number;
+  days: ActivityDayItem[]; // filled in when the row is opened
 };
 
 interface Props {
+  periodId: string;
   people: PeriodPersonRow[];
   timezone: string;
 }
 
 const VERB = { IN: "in", OUT: "out", PAUSE_START: "start", PAUSE_END: "end" } as const;
 
-export function PeriodPeopleTable({ people, timezone }: Props) {
+export function PeriodPeopleTable({ periodId, people, timezone }: Props) {
   const [filter, setFilter] = useState<"ALL" | "EMPLOYEE" | "SUBCONTRACTOR">("ALL");
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Day-by-day details are fetched the first time a row is opened, not sent for everyone with the page.
+  const [loaded, setLoaded] = useState<Record<string, ActivityDayItem[]>>({});
+  const [loading, setLoading] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const daysOf = (p: PeriodPersonRow) => loaded[p.payslipId] ?? p.days;
 
   const filtered = useMemo(() => {
     return people.filter((p) => {
@@ -79,8 +88,16 @@ export function PeriodPeopleTable({ people, timezone }: Props) {
     });
   }, [people, filter, search]);
 
-  const toggleExpand = (id: string) => {
+  const toggleExpand = (person: PeriodPersonRow) => {
+    const id = person.payslipId;
     setExpandedId((prev) => (prev === id ? null : id));
+    if (expandedId === id || loaded[id] || person.days.length > 0) return;
+    setLoading(id);
+    setFailed(null);
+    loadPersonDays(periodId, person.employeeId)
+      .then((d) => setLoaded((prev) => ({ ...prev, [id]: d })))
+      .catch(() => setFailed(id))
+      .finally(() => setLoading((cur) => (cur === id ? null : cur)));
   };
 
   const countEmployees = people.filter((p) => !p.isSubcontractor).length;
@@ -153,7 +170,8 @@ export function PeriodPeopleTable({ people, timezone }: Props) {
           <tbody className="divide-y divide-line">
             {filtered.map((person) => {
               const isExpanded = expandedId === person.payslipId;
-              const workedDaysCount = person.days.filter((d) => d.status === "PRESENT" || d.workedMinutes > 0).length;
+              const workedDaysCount = person.workedDays;
+              const days = daysOf(person);
 
               return (
                 <tr key={person.payslipId} className="group transition hover:bg-bg/40">
@@ -200,7 +218,7 @@ export function PeriodPeopleTable({ people, timezone }: Props) {
                       <div className="w-[9rem] shrink-0 px-4 py-3 text-center">
                         <button
                           type="button"
-                          onClick={() => toggleExpand(person.payslipId)}
+                          onClick={() => toggleExpand(person)}
                           className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
                             isExpanded
                               ? "bg-brand text-brand-ink"
@@ -236,7 +254,11 @@ export function PeriodPeopleTable({ people, timezone }: Props) {
                           </span>
                         </div>
 
-                        {person.days.length === 0 ? (
+                        {loading === person.payslipId ? (
+                          <p className="text-xs text-muted" role="status">Loading the daily log…</p>
+                        ) : failed === person.payslipId ? (
+                          <p className="text-xs text-danger" role="alert">Could not load the daily log. Close this row and open it again.</p>
+                        ) : days.length === 0 ? (
                           <p className="text-xs text-muted italic">No time events or attendance recorded for this period.</p>
                         ) : (
                           <div className="space-y-2">
@@ -256,7 +278,7 @@ export function PeriodPeopleTable({ people, timezone }: Props) {
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-line">
-                                  {person.days.map((day) => {
+                                  {days.map((day) => {
                                     const inStamp = day.stamps.find((s) => s.type === "IN");
                                     const outStamp = day.stamps.filter((s) => s.type === "OUT").pop();
                                     const isPaid = day.dayCents > 0;
@@ -348,13 +370,13 @@ export function PeriodPeopleTable({ people, timezone }: Props) {
                             {/* Detailed Punches Sub-List */}
                             <details className="mt-2 text-xs text-muted">
                               <summary className="cursor-pointer font-semibold text-brand hover:underline">
-                                View individual time-stamp punch events & GPS records ({person.days.flatMap((d) => d.stamps).length} punches)
+                                View individual time-stamp punch events & GPS records ({person.punches} punches)
                               </summary>
                               <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-line bg-surface p-2.5 space-y-1">
-                                {person.days.flatMap((d) => d.stamps).length === 0 ? (
+                                {days.flatMap((d) => d.stamps).length === 0 ? (
                                   <p>No punch records recorded.</p>
                                 ) : (
-                                  person.days.flatMap((d) => d.stamps).map((s) => (
+                                  days.flatMap((d) => d.stamps).map((s) => (
                                     <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line/40 py-1">
                                       <div className="flex items-center gap-2">
                                         <span className="font-mono font-bold text-ink">

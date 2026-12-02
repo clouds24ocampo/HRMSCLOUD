@@ -495,6 +495,7 @@ test("HR requests: ask, HR is told, answers, employee is told", async ({ browser
   await expect(card.locator("p[role=alert]")).toContainText("Write the answer");
   await card.getByLabel("Answer").fill("Ready for pick-up at the HR desk tomorrow.");
   await card.getByRole("button", { name: "Send answer and resolve" }).click();
+  await expect(card).toHaveCount(0, { timeout: 15_000 }); // the request leaves the queue once the answer is saved
   await hr.reload();
   await expect(hr.getByText("Certificate for a bank loan")).toHaveCount(0); // resolved: out of the queue
 

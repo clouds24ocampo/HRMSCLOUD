@@ -11,9 +11,11 @@ import { Badge, Card, EmptyState, PageHeader, buttonClass, inputClass } from "@/
 const STAGE = Object.fromEntries(STAGES.map((k) => [k, [STAGE_LABEL[k], STAGE_TONE[k]] as const]));
 
 // Everyone who applied, one row per person, with every position they applied for and their exam results.
-export default async function ApplicantsPage({ searchParams }: { searchParams: Promise<{ job?: string; q?: string; hired?: string }> }) {
+export default async function ApplicantsPage({ searchParams }: { searchParams: Promise<{ job?: string; q?: string; hired?: string; limit?: string }> }) {
   const me = await requireUser("/recruitment");
-  const { job = "", q = "", hired = "" } = await searchParams;
+  const { job = "", q = "", hired = "", limit: limitParam = "" } = await searchParams;
+  // The newest applications first, 100 at a time: a long list of everyone ever is what made this page slow.
+  const limit = Math.min(Math.max(Number.parseInt(limitParam, 10) || 100, 100), 2000);
   // Once someone is hired they are an employee: they leave this list (and their applicant file) unless asked for.
   const gone = hired === "1" ? { profileIds: [] as string[], ids: [] as string[] } : await (async () => {
     const h = await prisma.applicant.findMany({ where: { organizationId: me.organizationId, stage: "HIRED" }, select: { id: true, profileId: true } });
@@ -24,6 +26,7 @@ export default async function ApplicantsPage({ searchParams }: { searchParams: P
     prisma.applicant.findMany({
       where: { organizationId: me.organizationId, ...(gone.profileIds.length || gone.ids.length ? { NOT: [{ profileId: { in: gone.profileIds } }, { id: { in: gone.ids } }] } : {}), ...(job ? { jobId: job } : {}), ...applicantMatch(q) },
       orderBy: { createdAt: "desc" },
+      take: limit,
       include: { job: { select: { id: true, title: true } }, profile: true, attempts: { where: { submittedAt: { not: null } }, include: { exam: { select: { id: true, title: true, kind: true, passingPct: true } } } } },
     }),
   ]);
@@ -97,6 +100,17 @@ export default async function ApplicantsPage({ searchParams }: { searchParams: P
             </li>
           ))}
         </ul>
+      )}
+      {rows.length >= limit && (
+        <p className="text-center text-sm text-muted">
+          Showing the newest {rows.length} applications.{" "}
+          <Link
+            href={`/recruitment/applicants?${new URLSearchParams({ ...(job && { job }), ...(q && { q }), ...(hired && { hired }), limit: String(limit + 100) })}`}
+            className="font-semibold text-brand hover:underline"
+          >
+            Show 100 more
+          </Link>
+        </p>
       )}
     </div>
   );

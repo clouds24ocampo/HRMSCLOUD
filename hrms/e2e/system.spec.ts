@@ -324,11 +324,11 @@ test("time clock: password unlock, then Time In, Break, End Break and Time Out w
   const dayNow = dayKey(new Date(), "Asia/Manila");
   await page.goto(`/dtr?from=${addDays(dayNow, -1)}&to=${dayNow}`);
   await h1(page, "DTR");
-  const todayRow = page.locator("details", { hasText: "Present" }).first();
-  await expect(todayRow.getByText("Present")).toBeVisible();
-  await todayRow.locator("summary").click();
-  await expect(todayRow.getByRole("link", { name: /View location \(±12 m\)/ }).first()).toHaveAttribute("href", /openstreetmap\.org.*14\.5995/);
-  await expect(todayRow.getByText(/Break 1.*\(start\)/)).toBeVisible();
+  // Depending on the hour the test runs, the stamps fall on one day or two: open every day and look at the whole table.
+  await expect(page.getByText("Present").first()).toBeVisible();
+  await page.evaluate(() => document.querySelectorAll("main details").forEach((d) => ((d as HTMLDetailsElement).open = true)));
+  await expect(page.getByRole("link", { name: /View location \(±12 m\)/ }).first()).toHaveAttribute("href", /openstreetmap\.org.*14\.5995/);
+  await expect(page.getByText(/Break 1.*\(start\)/).first()).toBeVisible();
   await ctx.close();
 });
 

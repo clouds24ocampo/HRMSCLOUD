@@ -66,12 +66,17 @@ The Company's Data Protection Officer can be reached through HR. You may request
 
 // Installs the starter texts the first time an organization opens Policies. Each is version 1 and needs a signature.
 export async function ensurePolicies(organizationId: string, orgName: string) {
-  if (await prisma.policyDocument.count({ where: { organizationId } })) return;
-  await prisma.policyDocument.createMany({
-    data: STARTERS.map((p) => {
-      const body = p.body(orgName);
-      return { organizationId, kind: p.kind, title: p.title, body, contentHash: sha256(body) };
-    }),
+  if (await prisma.policyDocument.count({ where: { organizationId } })) return; // the usual case: one cheap read
+  // First visit of a new company: several requests can arrive together, so one creates the starters and the rest wait.
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`policies:${organizationId}`}))`;
+    if (await tx.policyDocument.count({ where: { organizationId } })) return;
+    await tx.policyDocument.createMany({
+      data: STARTERS.map((p) => {
+        const body = p.body(orgName);
+        return { organizationId, kind: p.kind, title: p.title, body, contentHash: sha256(body) };
+      }),
+    });
   });
 }
 

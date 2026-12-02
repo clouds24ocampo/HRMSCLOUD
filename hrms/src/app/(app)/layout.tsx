@@ -5,6 +5,8 @@ import { getUser } from "@/lib/auth";
 import { MENU, MOBILE_PRIMARY } from "@/lib/menu";
 import { Nav } from "@/components/Nav";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { HeaderBadges } from "@/components/HeaderBadges";
+import { NavigationProgress } from "@/components/NavigationProgress";
 import { CallManager } from "@/components/CallManager";
 import { unreadMessages } from "@/lib/chat";
 import { logout } from "@/app/login/actions";
@@ -12,7 +14,6 @@ import { prisma } from "@/lib/prisma";
 import { load201 } from "@/lib/documents";
 import { missing201 } from "@/lib/file201";
 import { ensurePolicies, unsignedPolicies } from "@/lib/policies";
-import { GlassIcon3D } from "@/components/GlassIcon3D";
 import { getOrgSettings } from "@/lib/settings";
 import { dayKey, keyOfDbDate } from "@/lib/time";
 import { birthdayInfo } from "@/lib/birthday";
@@ -21,27 +22,27 @@ import { BirthdayGreeting } from "@/components/BirthdayGreeting";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getUser();
   if (!user) redirect("/login");
-  const [unread, orgSettings, me] = await Promise.all([
+  // Everything the page frame needs is asked for together. The old version asked one thing after another (about a dozen
+  // round trips in a row) before the page itself could even start, on every visit.
+  const [unread, orgSettings, me, unreadChat] = await Promise.all([
     prisma.notification.count({ where: { userId: user.id, organizationId: user.organizationId, readAt: null } }),
     getOrgSettings(user.organizationId),
     prisma.employee.findUnique({ where: { userId: user.id }, select: { id: true, firstName: true, birthDate: true } }),
+    unreadMessages(user.id),
+    ensurePolicies(user.organization.id, user.organization.name),
   ]);
   // The 201 file is mandatory for employees: until every required document is in, a reminder sits on every page.
   const emp = can(user, "documents.manage") ? null : me;
-  const missing = emp && canAccessPath(user.role.key, user.perms, "/documents") ? missing201((await load201(user.organizationId, [emp.id])).get(emp.id)?.keys() ?? []).length : 0;
-  // Policies to sign: the same reminder, for everyone with an employee profile (HR signs too).
-  await ensurePolicies(user.organizationId, user.organization.name);
-  const toSign = me ? (await unsignedPolicies(user.organizationId, me.id)).length : 0;
-  const pendingMemos = me
-    ? await prisma.disciplinaryAction.count({
-        where: {
-          organizationId: user.organizationId,
-          employeeId: me.id,
-          status: { in: ["SERVED", "APPROVED_BY_UPLINE"] },
-        },
-      })
-    : 0;
-  const unreadChat = await unreadMessages(user.id);
+  const [missing, toSign, pendingMemos] = await Promise.all([
+    emp && canAccessPath(user.role.key, user.perms, "/documents")
+      ? load201(user.organizationId, [emp.id]).then((m) => missing201(m.get(emp.id)?.keys() ?? []).length)
+      : 0,
+    // Policies to sign: the same reminder, for everyone with an employee profile (HR signs too).
+    me ? unsignedPolicies(user.organizationId, me.id).then((r) => r.length) : 0,
+    me
+      ? prisma.disciplinaryAction.count({ where: { organizationId: user.organizationId, employeeId: me.id, status: { in: ["SERVED", "APPROVED_BY_UPLINE"] } } })
+      : 0,
+  ]);
   const today = dayKey(new Date(), orgSettings.timezone);
   const myBirthday = me?.birthDate ? birthdayInfo(keyOfDbDate(me.birthDate), today) : null;
   const groups = MENU.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPath(user.role.key, user.perms, i.href)) })).filter((g) => g.items.length);
@@ -57,14 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <p className="truncate text-xs text-muted">{user.organization.name} · {user.role.name}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Link href="/chat" aria-label={unreadChat ? `Chat, ${unreadChat} unread` : "Chat"} className="relative flex items-center justify-center p-1 rounded-xl transition-transform hover:scale-105 active:scale-95">
-              <GlassIcon3D name="chat" size="sm" active={unreadChat > 0} />
-              {unreadChat > 0 && <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white shadow-xs">{unreadChat > 9 ? "9+" : unreadChat}</span>}
-            </Link>
-            <Link href="/notifications" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} className="relative flex items-center justify-center p-1 rounded-xl transition-transform hover:scale-105 active:scale-95">
-              <GlassIcon3D name="notification" size="sm" active={unread > 0} />
-              {unread > 0 && <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white shadow-xs">{unread > 9 ? "9+" : unread}</span>}
-            </Link>
+            <HeaderBadges key={`${unread}-${unreadChat}`} unread={unread} chat={unreadChat} />
             <Link href="/change-password" className="hidden rounded-xl border border-line/60 bg-surface/60 px-3 py-1.5 text-xs font-semibold text-muted backdrop-blur-md transition-all hover:bg-surface hover:text-ink hover:border-line sm:block shadow-2xs">
               Change password
             </Link>
@@ -109,8 +103,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </Link>
           </aside>
         )}
-        <main className="flex-1 px-4 py-6 sm:px-8">{children}</main>
+        <main className="flex-1 px-4 py-6 transition-opacity duration-150 sm:px-8">{children}</main>
         <AutoRefresh />
+        <NavigationProgress />
         <CallManager />
       </div>
     </div>

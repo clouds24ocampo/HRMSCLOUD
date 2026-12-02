@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { IdCardData } from "../IdCard";
 import { PrintCardBackdropSvg } from "../PrintCardBackdropSvg";
 import { saveIdDesign, saveAnnualIdTheme, saveDepartmentColors, uploadPhoto } from "../actions";
+import { cleanLogoDataUrl, drawImageContain } from "@/lib/logo-bg-remover";
 
 const STATUS_OPTIONS = [
   "Regular",
@@ -87,73 +88,6 @@ function generateStarfield(seed: number, accent: string) {
   return { stars, spirals };
 }
 
-// Client-side automated background removal from HTML clean()
-function cleanCanvas(cv: HTMLCanvasElement): number {
-  const w = cv.width;
-  const h = cv.height;
-  const x = cv.getContext("2d");
-  if (!x) return 1;
-  const d = x.getImageData(0, 0, w, h);
-  const p = d.data;
-  const cs = [0, w - 1, (h - 1) * w, h * w - 1].map((i) => i * 4);
-
-  if (cs.every((i) => p[i + 3] < 20)) return 1;
-  let r = 0,
-    g = 0,
-    b = 0;
-  cs.forEach((i) => {
-    r += p[i];
-    g += p[i + 1];
-    b += p[i + 2];
-  });
-  r /= 4;
-  g /= 4;
-  b /= 4;
-
-  const df = (i: number) => Math.abs(p[i] - r) + Math.abs(p[i + 1] - g) + Math.abs(p[i + 2] - b);
-  const T = 90;
-  if (cs.some((i) => df(i) > 60 || p[i + 3] < 20)) return 2;
-
-  const seen = new Uint8Array(w * h);
-  const st: number[] = [];
-  let rm = 0;
-  for (let i = 0; i < w; i++) st.push(i, (h - 1) * w + i);
-  for (let j = 0; j < h; j++) st.push(j * w, j * w + w - 1);
-
-  while (st.length) {
-    const i = st.pop()!;
-    if (seen[i]) continue;
-    seen[i] = 1;
-    if (df(i * 4) >= T) continue;
-    p[i * 4 + 3] = 0;
-    rm++;
-    const px = i % w;
-    const py = (i / w) | 0;
-    if (px > 0) st.push(i - 1);
-    if (px < w - 1) st.push(i + 1);
-    if (py > 0) st.push(i - w);
-    if (py < h - 1) st.push(i + w);
-  }
-  if (rm > w * h * 0.97) return 3;
-
-  for (let i = 0; i < w * h; i++) {
-    if (!p[i * 4 + 3]) continue;
-    const px = i % w;
-    const py = (i / w) | 0;
-    if (
-      (px > 0 && !p[(i - 1) * 4 + 3]) ||
-      (px < w - 1 && !p[(i + 1) * 4 + 3]) ||
-      (py > 0 && !p[(i - w) * 4 + 3]) ||
-      (py < h - 1 && !p[(i + w) * 4 + 3])
-    ) {
-      const e = df(i * 4);
-      if (e < T * 3) p[i * 4 + 3] = Math.min(255, ((e * 255) / (T * 3)) | 0);
-    }
-  }
-  x.putImageData(d, 0, 0);
-  return 0;
-}
-
 type AdminModalData = {
   name: string;
   id: string;
@@ -195,7 +129,9 @@ export function QuantumCloudIdStudio({
   const [accentColor, setAccentColor] = useState(initialCard.accentColor || "#35d0ff");
   const [fontFamily, setFontFamily] = useState(initialCard.fontFamily || "Orbitron, Eurostile, 'Segoe UI', sans-serif");
   const [fontSize, setFontSize] = useState(initialCard.fontSize || 21);
-  const [logo, setLogo] = useState(initialCard.logoUrl || DEF_LOGO);
+  const [rawLogo, setRawLogo] = useState(initialCard.logoUrl || DEF_LOGO);
+  const [cleanedLogo, setCleanedLogo] = useState<{ forSrc: string; dataUrl: string; hasAlpha: boolean } | null>(null);
+  const [logoChangedByUser, setLogoChangedByUser] = useState(false);
   const [photo, setPhoto] = useState(initialCard.photoUrl || "");
   const [signature, setSignature] = useState(initialCard.employeeSignatureUrl || "");
   const [flipped, setFlipped] = useState(false);
@@ -204,6 +140,35 @@ export function QuantumCloudIdStudio({
   const [maskGov, setMaskGov] = useState(false);
   const [removeLogoBg, setRemoveLogoBg] = useState(true);
   const [noteText, setNoteText] = useState("Best logo: an SVG, PNG, or JPEG up to 10 MB.");
+
+  // Automatically remove square black/white/solid backdrops from any loaded or uploaded company logo
+  // so it embeds directly onto the Digital ID card with zero square frame.
+  useEffect(() => {
+    if (!removeLogoBg || !rawLogo || rawLogo === DEF_LOGO) return;
+    let active = true;
+    cleanLogoDataUrl(rawLogo).then(({ dataUrl, cleaned, bgType }) => {
+      if (!active) return;
+      setCleanedLogo({
+        forSrc: rawLogo,
+        dataUrl: cleaned ? dataUrl : rawLogo,
+        hasAlpha: cleaned || bgType === "transparent",
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [rawLogo, removeLogoBg]);
+
+  const logo =
+    removeLogoBg && rawLogo !== DEF_LOGO && cleanedLogo?.forSrc === rawLogo
+      ? cleanedLogo.dataUrl
+      : rawLogo;
+  const logoHasAlpha =
+    rawLogo === DEF_LOGO
+      ? true
+      : removeLogoBg && cleanedLogo?.forSrc === rawLogo
+        ? cleanedLogo.hasAlpha
+        : false;
 
   // Department management: find initialCard.department in DEFAULT_DEPTS or append it
   const initialDepts = useMemo<[string, string][]>(() => {
@@ -424,7 +389,7 @@ export function QuantumCloudIdStudio({
     img.src = logo;
   };
 
-  // Upload Logo with Background Removal
+  // Upload Logo with Automatic Smart Square-Background Removal
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -438,27 +403,23 @@ export function QuantumCloudIdStudio({
     r.onload = () => {
       const src = r.result as string;
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         const W0 = img.naturalWidth,
           H0 = img.naturalHeight;
-        const M = Math.max(W0, H0),
-          k = Math.min(1024, Math.max(640, M)) / M;
-        const cv = document.createElement("canvas");
-        cv.width = Math.round(W0 * k);
-        cv.height = Math.round(H0 * k);
-        const ctx = cv.getContext("2d");
-        if (!ctx) return;
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(img, 0, 0, cv.width, cv.height);
-
-        let msg = "";
+        setRawLogo(src);
+        setLogoChangedByUser(true);
         if (removeLogoBg) {
-          const res = cleanCanvas(cv);
-          msg = res === 0 ? "Background removed." : "Background kept.";
+          const { dataUrl, cleaned, bgType } = await cleanLogoDataUrl(src);
+          setCleanedLogo({
+            forSrc: src,
+            dataUrl: cleaned ? dataUrl : src,
+            hasAlpha: cleaned || bgType === "transparent",
+          });
+          setNoteText(`${W0} × ${H0} px. ${cleaned ? "Square background removed — logo embedded cleanly. Click Save Design to publish." : "Logo loaded with original transparency. Click Save Design to publish."}`);
+        } else {
+          setCleanedLogo(null);
+          setNoteText(`${W0} × ${H0} px. Background kept. Click Save Design to publish.`);
         }
-        const dataUrl = cv.toDataURL("image/png");
-        setLogo(dataUrl);
-        setNoteText(`${W0} × ${H0} px. ${msg}`);
       };
       img.src = src;
     };
@@ -665,8 +626,8 @@ export function QuantumCloudIdStudio({
       try {
         const wmBg = await loadImg(logo);
         ctx.save();
-        ctx.globalAlpha = 0.16;
-        ctx.drawImage(wmBg, W / 2 - 380, 520, 760, 760);
+        ctx.globalAlpha = 0.15;
+        drawImageContain(ctx, wmBg, W / 2 - 380, 520, 760, 760);
         ctx.restore();
       } catch {}
     }
@@ -696,10 +657,14 @@ export function QuantumCloudIdStudio({
       ctx.fillText(position.toUpperCase(), 0, 0);
       ctx.restore();
 
-      // Logo
+      // Brand Logo (embedded transparently without square backdrop)
       try {
         const logoImg = await loadImg(logo);
-        ctx.drawImage(logoImg, 90, 60, 210, 210);
+        ctx.save();
+        ctx.shadowColor = "rgba(0,0,0,0.45)";
+        ctx.shadowBlur = 16;
+        drawImageContain(ctx, logoImg, 90, 60, 210, 210);
+        ctx.restore();
       } catch {}
 
       // Brand text
@@ -788,25 +753,15 @@ export function QuantumCloudIdStudio({
       ctx.textAlign = "center";
       ctx.fillText("SECURE · DIGITAL ID", qx + qw / 2, qy + qh + 45);
 
-      // Prominent Holographic Company Logo Emblem (Right of QR)
+      // Prominent Embedded Holographic Company Logo Emblem (Right of QR, no square box)
       if (logo) {
         try {
           const wmLogo = await loadImg(logo);
-          // Glowing frame
-          ctx.save();
-          ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
-          ctx.lineWidth = 4;
-          drawRoundRect(610, 1200, 460, 460, 45);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-
-          // Logo image with subtle accent glow
+          // Logo image embedded directly onto card with subtle accent glow
           ctx.save();
           ctx.shadowColor = accentColor;
-          ctx.shadowBlur = 35;
-          ctx.drawImage(wmLogo, 645, 1235, 390, 390);
+          ctx.shadowBlur = 28;
+          drawImageContain(ctx, wmLogo, 645, 1235, 390, 390);
           ctx.restore();
 
           // Authentic emblem badge caption
@@ -860,7 +815,7 @@ export function QuantumCloudIdStudio({
       // Top Brand Small
       try {
         const logoImg = await loadImg(logo);
-        ctx.drawImage(logoImg, W / 2 - 250, 60, 130, 130);
+        drawImageContain(ctx, logoImg, W / 2 - 250, 60, 130, 130);
       } catch {}
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 52px Orbitron, sans-serif";
@@ -1058,6 +1013,14 @@ export function QuantumCloudIdStudio({
         fd.set("showDepartment", "on");
         fd.set("showHireDate", "on");
         fd.set("showEmployeeNo", "on");
+
+        // Persist the background-removed transparent PNG logo whenever the user uploaded a logo
+        // or the loaded company logo was auto-cleaned to transparent PNG.
+        if (logo && logo.startsWith("data:image/png;base64,") && (logoChangedByUser || removeLogoBg)) {
+          const resp = await fetch(logo);
+          const blob = await resp.blob();
+          fd.set("logo", new File([blob], "company-logo.png", { type: "image/png" }));
+        }
 
         await saveIdDesign({ ok: undefined }, fd);
 
@@ -2041,7 +2004,7 @@ export function QuantumCloudIdStudio({
             <div
               className="card"
               ref={cardRef}
-              data-a={logo ? "1" : "0"}
+              data-a={logo && logoHasAlpha ? "1" : "0"}
               data-o={logoOutline ? "true" : undefined}
             >
               {/* 6 Physical Depth Slabs */}
@@ -2478,7 +2441,9 @@ export function QuantumCloudIdStudio({
             <button
               type="button"
               onClick={() => {
-                setLogo(DEF_LOGO);
+                setRawLogo(DEF_LOGO);
+                setCleanedLogo(null);
+                setLogoChangedByUser(false);
                 setNoteText("Default logo restored.");
               }}
             >
@@ -2992,7 +2957,7 @@ export function QuantumCloudIdStudio({
           {/* Print Front Card */}
           <div
             className="print-card-box card"
-            data-a={logo ? "1" : "0"}
+            data-a={logo && logoHasAlpha ? "1" : "0"}
             data-o={logoOutline ? "true" : undefined}
           >
             <div className="face front" style={{ transform: "none", position: "relative", width: "280px", height: "440px" }}>
@@ -3079,7 +3044,7 @@ export function QuantumCloudIdStudio({
           {/* Print Back Card */}
           <div
             className="print-card-box card"
-            data-a={logo ? "1" : "0"}
+            data-a={logo && logoHasAlpha ? "1" : "0"}
             data-o={logoOutline ? "true" : undefined}
           >
             <div className="face back" style={{ transform: "none", position: "relative", width: "280px", height: "440px" }}>

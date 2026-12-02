@@ -1,0 +1,14 @@
+// Runs `fn` over `items` a few at a time and returns the results in the original order. For work that needs one query batch
+// per item: finishing in a fraction of the time without opening a connection for every item at once.
+export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}

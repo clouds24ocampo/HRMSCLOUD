@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { Card } from "@/components/ui";
 import { fetchMessages } from "../actions";
+import { getOrgSettings } from "@/lib/settings";
 import { CallButtons, ChatThread } from "../ChatThread";
 
 export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
@@ -24,7 +25,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
         {c.directKey && <CallButtons conversationId={c.id} name={name} />}
       </div>
       <Card className="p-0">
-        <ChatThread conversationId={c.id} initial={initial} />
+        <ChatThread conversationId={c.id} initial={initial} timezone={(await getOrgSettings(me.organizationId)).timezone} />
       </Card>
       <p className="text-xs text-muted">Calls need camera and microphone permission and a secure (https) address. Audio and video go directly between the two devices.</p>
     </div>

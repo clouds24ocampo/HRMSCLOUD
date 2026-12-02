@@ -1,14 +1,17 @@
 // `npm run dev`: start everything the system needs, then the app.
-//   npm run dev            database + app on http://localhost:3300 & Wi-Fi IP
+//   npm run serve          the same, but the fast optimized version (builds first when the code changed). Use this day to day.
+//   npm run dev            database + app on http://localhost:3300 & Wi-Fi IP (development mode: each page is built the first time
+//                          it is opened, so pages take seconds to open. Only for changing the code.)
 //   npm run dev:phone      the same, plus a secure phone link (for GPS testing on a real phone)
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import QRCode from "qrcode";
 import { ensureAll } from "./ensure-db.mjs";
 
 const PORT = 3300;
 const withTunnel = process.argv.includes("--tunnel");
+const fast = process.argv.includes("--fast");
 const say = (m) => console.log(`[hrms] ${m}`);
 
 function getLocalIps() {
@@ -112,8 +115,36 @@ if (primaryIp) {
 }
 console.log("=======================================================\n");
 
+// Is the built version older than the code? (Newest source file against the build's own stamp.)
+function buildIsStale() {
+  const stamp = ".next/BUILD_ID";
+  if (!existsSync(stamp)) return true;
+  const built = statSync(stamp).mtimeMs;
+  let newest = 0;
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === "node_modules" || e.name === ".next" || e.name === "generated") continue;
+      const p = `${dir}/${e.name}`;
+      if (e.isDirectory()) walk(p);
+      else newest = Math.max(newest, statSync(p).mtimeMs);
+    }
+  };
+  for (const d of ["src", "public"]) if (existsSync(d)) walk(d);
+  for (const f of ["package.json", "next.config.ts", "prisma/schema.prisma"]) if (existsSync(f)) newest = Math.max(newest, statSync(f).mtimeMs);
+  return newest > built;
+}
+
+if (fast && buildIsStale()) {
+  say("The code changed since the last build: building the fast version first (about 1-2 minutes)...");
+  const build = spawnSync("npx next build", { stdio: "inherit", shell: true });
+  if (build.status !== 0) {
+    say("The build failed, so the fast version cannot start. Read the error above, or use \"npm run dev\" while it is being fixed.");
+    process.exit(1);
+  }
+}
+
 // -H 0.0.0.0 binds Next.js to all network interfaces so Wi-Fi devices can connect
-const next = spawn(`npx next dev -H 0.0.0.0 -p ${PORT}`, { stdio: "inherit", shell: true });
+const next = spawn(`npx next ${fast ? "start" : "dev"} -H 0.0.0.0 -p ${PORT}`, { stdio: "inherit", shell: true });
 children.push(next);
 next.on("exit", (code) => process.exit(code ?? 0));
 
