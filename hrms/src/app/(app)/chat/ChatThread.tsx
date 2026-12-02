@@ -77,6 +77,7 @@ export function ChatThread({ conversationId, initial }: { conversationId: string
           <div key={m.id} className={`flex ${m.mine ? "justify-end" : "justify-start"}`}>
             <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm ${m.mine ? "bg-brand text-brand-ink" : "bg-bg"}`}>
               {m.file && (m.file.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
                 <a href={`/chat/file/${m.id}`} target="_blank" rel="noreferrer"><img src={`/chat/file/${m.id}`} alt={m.file.name} className="mb-1 max-h-64 rounded-lg object-contain" /></a>
               ) : (
                 <a href={`/chat/file/${m.id}`} download className="mb-1 flex items-center gap-2 rounded-lg bg-black/10 px-2.5 py-2 font-medium underline-offset-2 hover:underline"><Icon name="file" className={ICON_INLINE} /><span className="min-w-0 truncate">{m.file.name}</span><span className="shrink-0 text-xs opacity-80">{size(m.file.size)}</span></a>

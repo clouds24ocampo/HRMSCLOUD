@@ -98,12 +98,15 @@ test("the employee works the card; finishing it records progress and tells the l
   await page.getByRole("link", { name: /Pull fibre to the second floor/ }).click();
   await page.getByLabel("Move to").selectOption({ label: "Handed over (Done)" });
   await page.getByRole("button", { name: "Move", exact: true }).click();
-  await expect(page.getByText(/Moved to Handed over/)).toBeVisible();
-  const done = await db.wsCard.findFirstOrThrow({ where: { projectId }, include: { list: true } });
-  expect(done.list.category).toBe("DONE");
+  await expect(page.getByRole("button", { name: "Move", exact: true })).toHaveCount(0); // a successful move closes the card panel
+  const card = () => db.wsCard.findFirstOrThrow({ where: { projectId }, include: { list: true } });
+  await expect.poll(async () => (await card()).list.category).toBe("DONE"); // the button label changes before the save finishes
+  const done = await card();
   expect(done.completedAt).not.toBeNull();
   await page.reload();
   await expect(page.getByText("100%").first()).toBeVisible();
+  await page.goto("/worksync?view=mine");
+  await page.getByRole("link", { name: /Pull fibre to the second floor/ }).click(); // open the card again to write an update
   await page.getByPlaceholder(/Write an update/).fill("Fibre pulled and tested, 12 dB loss.");
   await page.getByRole("button", { name: /^(Comment|Post Comment)/ }).click();
   await expect(page.getByText("Comment sent.")).toBeVisible();

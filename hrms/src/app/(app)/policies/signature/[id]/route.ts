@@ -2,7 +2,6 @@ import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { imageResponse } from "@/lib/documents";
-import { isHr } from "@/lib/scope";
 
 // A signature image: the signer and HR only.
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {

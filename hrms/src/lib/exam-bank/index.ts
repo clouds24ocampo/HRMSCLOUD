@@ -38,6 +38,7 @@ export const KNOWLEDGE_BANK: Record<string, Q[]> = {
 
 export { ROLE_INFO, roleFields } from "./roles";
 export { COMMITMENT, COMMITMENT_TITLE, COMMITMENT_INSTRUCTIONS } from "./commitment";
+export { CRITICAL_DECISION, CRITICAL_DECISION_TITLE, CRITICAL_DECISION_INSTRUCTIONS } from "./critical-decision";
 
 type Choice = { text: string; points: number };
 

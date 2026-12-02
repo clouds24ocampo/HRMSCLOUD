@@ -22,10 +22,12 @@ export const metadata: Metadata = {
   description: "Human resources management system",
   icons: {
     icon: [
+      { url: "/api/company-logo" },
       { url: "/favicon.ico" },
       { url: "/icon.png", type: "image/png", sizes: "512x512" },
     ],
     apple: [
+      { url: "/api/company-logo" },
       { url: "/apple-icon.png", sizes: "180x180", type: "image/png" },
     ],
   },

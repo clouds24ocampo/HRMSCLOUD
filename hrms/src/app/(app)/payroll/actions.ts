@@ -11,7 +11,9 @@ import { parsePesos } from "@/lib/money";
 import { calculatePeriod } from "@/lib/payroll-data";
 import { getOrgSettings } from "@/lib/settings";
 import { ROLES } from "@/lib/roles";
-import { daysBetween, dbDate } from "@/lib/time";
+import { daysBetween, dbDate, keyOfDbDate, dayKey } from "@/lib/time";
+import { teamActivity } from "@/lib/pay-breakdown";
+import { newPenaltyRows } from "@/lib/attendance-penalties";
 import type { FormState } from "@/app/login/actions";
 
 const key = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose all three dates.");
@@ -122,29 +124,80 @@ export async function deletePeriod(periodId: string) {
   redirect("/payroll");
 }
 
-// One-off correction. Fixes to a finalized payroll go into the next period, never into the locked one.
+// One-off correction or penalty. Fixes to a finalized payroll go into the next period, never into the locked one.
 export async function addAdjustment(periodId: string, _: FormState, form: FormData): Promise<FormState> {
   const me = await requirePerm("/payroll", "payroll.manage");
   const parsed = z
-    .object({ employeeId: z.string().min(1, "Choose an employee."), kind: z.enum(["EARNING", "DEDUCTION"]), label: z.string().trim().min(2, "Name the adjustment.").max(60), reason: z.string().trim().min(5, "Give a reason (at least 5 characters).").max(300) })
+    .object({
+      employeeId: z.string().min(1, "Choose an employee."),
+      kind: z.enum(["EARNING", "DEDUCTION"]),
+      label: z.string().trim().min(2, "Name the adjustment or penalty.").max(80),
+      calcType: z.enum(["FIXED", "PERCENT_DAILY", "PERCENT_BASIC"]).default("FIXED"),
+      reason: z.string().trim().min(5, "Give a reason (at least 5 characters).").max(300),
+    })
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const cents = parsePesos(form.get("amount"));
-  if (!cents || cents <= 0) return { error: "Enter an amount in pesos, for example 250.00." };
+
   const [period, emp] = await Promise.all([
     prisma.payrollPeriod.findFirst({ where: { id: periodId, organizationId: me.organizationId } }),
     prisma.employee.findFirst({ where: { id: parsed.data.employeeId, organizationId: me.organizationId } }),
   ]);
   if (!period || !emp) return { error: "Pay period or employee not found." };
   if (period.status === "FINALIZED") return { error: "This payroll is finalized. Add the adjustment to the next period instead." };
+
+  let cents = 0;
+  const rawAmount = String(form.get("amount") ?? "").trim();
+  const rawPercent = String(form.get("percent") ?? "").trim();
+
+  if (parsed.data.calcType === "PERCENT_DAILY" || parsed.data.calcType === "PERCENT_BASIC") {
+    const pctVal = parseFloat(rawPercent || rawAmount);
+    if (isNaN(pctVal) || pctVal <= 0) return { error: "Enter a percentage greater than 0, for example 25 or 50%." };
+
+    const settings = await getOrgSettings(me.organizationId);
+    const comp = await prisma.compensation.findFirst({
+      where: { employeeId: emp.id, organizationId: me.organizationId, effectiveFrom: { lte: period.endDate } },
+      orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
+    });
+    if (!comp) return { error: "Cannot calculate percentage: no compensation rate found on file for this employee." };
+
+    const dpy = settings.daysPerYear ?? (settings.workDaysPerMonth * 12);
+    const dailyRate =
+      comp.payType === "DAILY"
+        ? comp.rateCents
+        : comp.payType === "HOURLY"
+        ? comp.rateCents * (settings.hoursPerDay || 8)
+        : Math.round((comp.rateCents * 12) / dpy);
+
+    const baseAmount =
+      parsed.data.calcType === "PERCENT_DAILY"
+        ? dailyRate
+        : Math.round(comp.rateCents / (period.periodsPerMonth || 2));
+
+    cents = Math.round((baseAmount * pctVal) / 100);
+  } else {
+    const parsedAmount = parsePesos(rawAmount);
+    if (!parsedAmount || parsedAmount <= 0) return { error: "Enter an amount in pesos, for example 250.00." };
+    cents = parsedAmount;
+  }
+
   const a = await prisma.payrollAdjustment.create({
-    data: { organizationId: me.organizationId, periodId, employeeId: emp.id, kind: parsed.data.kind, label: parsed.data.label, amountCents: cents, reason: parsed.data.reason, createdById: me.id },
+    data: {
+      organizationId: me.organizationId,
+      periodId,
+      employeeId: emp.id,
+      kind: parsed.data.kind,
+      label: parsed.data.label,
+      amountCents: cents,
+      reason: parsed.data.reason,
+      createdById: me.id,
+    },
   });
+
   // The numbers on screen no longer match, so it must be calculated again.
   if (period.status !== "DRAFT") await prisma.payrollPeriod.update({ where: { id: periodId }, data: { status: "DRAFT", approvedAt: null, approvedById: null } });
   await audit(me.id, "payroll.adjustment_added", "PayrollAdjustment", a.id, { employeeId: emp.id, kind: a.kind, cents }, me.organizationId);
   done(periodId);
-  return { ok: "Adjustment added. Calculate again to include it." };
+  return { ok: `Adjustment / penalty added (${(cents / 100).toFixed(2)} pesos). Calculate again to include it.` };
 }
 
 export async function removeAdjustment(id: string) {
@@ -169,4 +222,67 @@ export async function setSkipped(periodId: string, _: FormState, form: FormData)
   await audit(me.id, "payroll.skip_list_saved", "PayrollPeriod", p.id, { count: valid.length }, me.organizationId);
   done(p.id);
   return { ok: valid.length ? `${valid.length} left out. Calculate again.` : "Everyone is included. Calculate again." };
+}
+
+// Automatically audits this cut-off's attendance logs, generates itemized penalty adjustments
+// for infractions (no time in, no log out / system time-out, undertime, lates) with full timestamp trace,
+// and recalculates payroll so deductions are applied with 100% precision.
+export async function autoDeductAttendancePenalties(periodId: string): Promise<FormState> {
+  const me = await requirePerm("/payroll", "payroll.manage");
+  const p = await prisma.payrollPeriod.findFirst({
+    where: { id: periodId, organizationId: me.organizationId },
+    include: {
+      payslips: { select: { employeeId: true, employeeName: true, inputs: true } },
+      adjustments: true,
+    },
+  });
+  if (!p) return { error: "Pay period not found." };
+  if (p.status === "FINALIZED") return { error: "This payroll is finalized. Penalties cannot be modified." };
+
+  const settings = await getOrgSettings(me.organizationId);
+  const from = keyOfDbDate(p.startDate);
+  const to = keyOfDbDate(p.endDate);
+  const today = dayKey(new Date(), settings.timezone);
+  const empIds = p.payslips.map((s) => s.employeeId);
+
+  const [comps, activityMap] = await Promise.all([
+    prisma.compensation.findMany({
+      where: { organizationId: me.organizationId, employeeId: { in: empIds }, effectiveFrom: { lte: p.endDate } },
+      orderBy: [{ effectiveFrom: "asc" }, { createdAt: "asc" }],
+    }),
+    teamActivity(me.organizationId, empIds, from, to, today, {
+      timezone: settings.timezone,
+      graceMinutes: settings.graceMinutes,
+      daysPerYear: settings.daysPerYear,
+      hoursPerDay: settings.hoursPerDay,
+      otMultiplierBp: settings.otMultiplierBp,
+    }),
+  ]);
+
+  const dpy = settings.daysPerYear ?? settings.workDaysPerMonth * 12;
+  const dailyRates = new Map<string, number>();
+  for (const c of comps) {
+    // Rows are oldest first, so the rate in force at the end of the period wins.
+    dailyRates.set(c.employeeId, c.payType === "DAILY" ? c.rateCents : c.payType === "HOURLY" ? c.rateCents * (settings.hoursPerDay || 8) : Math.round((c.rateCents * 12) / dpy));
+  }
+  const toCreate = newPenaltyRows(empIds, dailyRates, activityMap, p.adjustments, settings.hoursPerDay).map((r) => ({
+    ...r, organizationId: me.organizationId, periodId: p.id, kind: "DEDUCTION" as const, createdById: me.id,
+  }));
+
+  if (toCreate.length === 0) {
+    return { ok: "No new unapplied attendance infractions found in this pay period. All penalties are up to date." };
+  }
+
+  await prisma.payrollAdjustment.createMany({ data: toCreate });
+  // The numbers changed: an earlier approval no longer applies, even if the recalculation below fails.
+  await prisma.payrollPeriod.update({ where: { id: periodId }, data: { status: "DRAFT", approvedAt: null, approvedById: null } });
+  // Recalculate period to immediately reflect deductions
+  const recalculated = await calculatePeriod(me, periodId);
+  if ("error" in recalculated) {
+    done(periodId);
+    return { error: `The deductions were added, but the payroll could not be recalculated: ${recalculated.error} Calculate again.` };
+  }
+  await audit(me.id, "payroll.penalties_autodeducted", "PayrollPeriod", periodId, { count: toCreate.length }, me.organizationId);
+  done(periodId);
+  return { ok: `Successfully audited and deducted ${toCreate.length} attendance infraction penalties with full timestamp trace. Payroll updated!` };
 }

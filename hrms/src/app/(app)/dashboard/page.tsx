@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { NOT_PORTAL } from "@/lib/audit";
 import { getMyEmployee } from "@/lib/employees";
 import { getOrgSettings } from "@/lib/settings";
-import { employeeScope, isHr } from "@/lib/scope";
+import { employeeScope } from "@/lib/scope";
 import { getClockInfo } from "@/lib/clock";
 import { ROLES } from "@/lib/roles";
 import { dayKey, dbDate, formatDay, formatDuration, formatTime, formatTimePrecise, keyOfDbDate, zonedTimeToUtc, addDays } from "@/lib/time";

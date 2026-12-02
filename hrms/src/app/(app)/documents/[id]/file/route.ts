@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { readStored, safeName } from "@/lib/documents";
-import { isHr } from "@/lib/scope";
 
 // The only way to read a document. HR can open any in their organization; everyone else only their own.
 // Opening someone else's file is written to the audit log.

@@ -1,7 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { descendantIds, isHr, type Actor } from "@/lib/scope";
-import { ROLES } from "@/lib/roles";
+import { descendantIds, type Actor } from "@/lib/scope";
 import { accessLevel, cardProgress, type CardFacts, type Category, type Level, type MemberRole } from "@/lib/worksync";
 import type { RCard, REvent } from "@/lib/worksync-report";
 

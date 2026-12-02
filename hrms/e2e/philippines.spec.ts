@@ -271,7 +271,7 @@ test("weekly payroll: daily-paid staff, a worked regular holiday, weekly table a
   // taxable 6,000 - 425.48 = 5,574.52 on the weekly table: 15% over 4,808 = 114.98
   expect([d.s.taxableCents, d.get("Withholding tax"), d.s.netCents]).toEqual([557452, 11498, 545954]);
   expect(d.s.grossCents).toBe(peso(6000));
-  expect(((d.s.inputs as { warnings?: string[] }).warnings ?? []).filter((w) => !/not finalized/.test(w))).toEqual([]);
+  expect(((d.s.inputs as { warnings?: string[] }).warnings ?? []).filter((w) => !/not finalized|^DTR /.test(w))).toEqual([]); // DTR review reminders are expected: nobody approved these test days
 });
 
 test("approval by a second person, finalize, then the remittance and BIR reports", async ({ page, browser }) => {

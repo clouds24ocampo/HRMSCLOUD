@@ -113,7 +113,7 @@ test("the sign-in tab still works and is the default", async ({ page }) => {
   await page.getByRole("tab", { name: /Time stamp/ }).click();
   await expect(page.getByLabel("ID number")).toBeVisible();
   await page.getByRole("tab", { name: "Sign in" }).click();
-  await expect(page.getByLabel("Email or username")).toBeVisible();
+  await expect(page.getByLabel("Email, username, or Employee ID")).toBeVisible();
 });
 
 test("on a phone, a stamp without location is refused", async ({ browser }) => {
@@ -139,5 +139,5 @@ test("the landing page hero is the background of both the sign-in tab and the ti
   await expect(page.getByRole("heading", { name: /People first/ })).toBeVisible();
   await expect(page.getByLabel("ID number")).toBeVisible();
   await page.getByRole("tab", { name: "Sign in" }).click();
-  await expect(page.getByLabel("Email or username")).toBeVisible();
+  await expect(page.getByLabel("Email, username, or Employee ID")).toBeVisible();
 });

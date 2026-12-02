@@ -97,8 +97,8 @@ test("an employee only gets their own pages", async ({ page }) => {
   await signIn(page, "e2");
   const nav = page.locator("nav:visible");
   for (const l of ["Home", "Schedule", "DTR", "My payslips", "HR requests"]) await expect(nav.getByRole("link", { name: l })).toBeVisible();
-  for (const l of ["Overtime", "Leave", "Performance", "Learning", "Documents", "Employees", "Organization", "Recruitment", "Payroll", "Announcements", "Reports", "Settings", "Users", "Audit log"]) await expect(nav.getByRole("link", { name: l, exact: true })).toHaveCount(0);
-  for (const path of ["/leave", "/overtime", "/performance", "/learning", "/documents", "/settings", "/employees", "/organization", "/audit", "/payroll", "/payroll/setup", "/payroll/rules", "/payroll/holidays", "/payroll/reports", "/payroll/calculators", "/recruitment", "/reports", "/announcements", "/admin/users"]) {
+  for (const l of ["Overtime", "Leave", "Performance", "Learning", "Employees", "Organization", "Recruitment", "Payroll", "Announcements", "Reports", "Settings", "Users", "Audit log"]) await expect(nav.getByRole("link", { name: l, exact: true })).toHaveCount(0);
+  for (const path of ["/leave", "/overtime", "/performance", "/learning", "/settings", "/employees", "/organization", "/audit", "/payroll", "/payroll/setup", "/payroll/rules", "/payroll/holidays", "/payroll/reports", "/payroll/calculators", "/recruitment", "/reports", "/announcements", "/admin/users"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/denied=1/);
   }
@@ -122,22 +122,26 @@ test("a manager sees only their own team", async ({ page }) => {
 test("organization: departments, suggestions, positions, archive and restore", async ({ page }) => {
   watch(page);
   await signIn(page, "sa");
-  await page.goto("/organization");
+  await page.goto("/organization?tab=departments"); // departments and positions are their own tabs
+  await page.getByRole("button", { name: "＋ Add Department" }).click(); // the add form and suggestions open on demand
   await page.getByRole("button", { name: /Add all \d+/ }).first().click();
   await expect(page.getByRole("status").first()).toContainText("added");
-  await expect(page.locator("li", { hasText: "Quality Assurance" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Quality Assurance" }).first()).toBeVisible(); // departments are cards now
   await page.getByLabel("Department name").fill("Night Operations");
   await page.getByRole("button", { name: "Add department" }).click();
   await expect(page.getByText("Night Operations added.")).toBeVisible();
   await page.getByLabel("Department name").fill("Night Operations");
   await page.getByRole("button", { name: "Add department" }).click();
   await expect(alert(page)).toContainText("already exists");
+  await page.goto("/organization?tab=positions");
+  await page.getByRole("button", { name: "＋ Add Position" }).click();
   await page.getByLabel("Position title").fill("Floor Agent");
   await page.getByRole("button", { name: "Add position" }).click();
   await expect(page.getByText("Floor Agent added.")).toBeVisible();
+  await page.goto("/organization?tab=departments");
   await page.getByRole("button", { name: "Archive Night Operations" }).click();
-  await expect(page.getByText("Archived (1)")).toBeVisible();
-  await page.getByText("Archived (1)").click();
+  await expect(page.getByText("Archived Departments (1)")).toBeVisible();
+  await page.getByText("Archived Departments (1)").click();
   await page.getByRole("button", { name: "Restore" }).first().click();
   await expect(page.getByRole("button", { name: "Archive Night Operations" })).toBeVisible();
 });
@@ -145,8 +149,7 @@ test("organization: departments, suggestions, positions, archive and restore", a
 test("employees: HR adds one with a sign-in, edits assignment, history is kept", async ({ page }) => {
   watch(page);
   await signIn(page, "hr");
-  await page.goto("/employees");
-  await page.getByText("Add an employee").click();
+  await page.goto("/employees/new"); // adding an employee has its own page
   await page.getByLabel("First name").fill("Pia");
   await page.getByLabel("Last name").fill("Reyes");
   await page.getByLabel("Email", { exact: true }).fill(mail("pia"));
@@ -156,7 +159,7 @@ test("employees: HR adds one with a sign-in, edits assignment, history is kept",
   await page.locator("#managerId").selectOption({ label: "Marco Test · T-mgr" });
   await page.getByLabel(/Create their own sign-in/).check();
   await page.getByLabel("Username", { exact: true }).fill(`pia1-${stamp}`);
-  await page.locator("#roleId").selectOption({ label: "Employee" });
+  await page.locator("#roleId").selectOption({ label: "Employee (Regular)" });
   await page.getByLabel("Temporary password").fill(pw);
   await page.getByRole("button", { name: "Add employee" }).click();
   await expect(page.getByRole("status")).toContainText("Pia Reyes added as");
@@ -166,7 +169,7 @@ test("employees: HR adds one with a sign-in, edits assignment, history is kept",
   await page.getByLabel("Monthly salary (pesos)").fill("18000.00");
   await page.getByLabel(/Create their own sign-in/).check();
   await page.getByLabel("Username", { exact: true }).fill(`pia2-${stamp}`);
-  await page.locator("#roleId").selectOption({ label: "Employee" });
+  await page.locator("#roleId").selectOption({ label: "Employee (Regular)" });
   await page.getByLabel("Temporary password").fill(pw);
   await page.getByRole("button", { name: "Add employee" }).click();
   await expect(alert(page)).toContainText("already has a login");
@@ -176,7 +179,8 @@ test("employees: HR adds one with a sign-in, edits assignment, history is kept",
   expect(pia.managerId).toBe(ids.mgr);
   ids.pia = pia.id;
 
-  await page.getByRole("link", { name: /Reyes, Pia/ }).click();
+  await page.goto("/employees"); // adding is its own page now: back to the directory
+  await page.getByRole("link", { name: /Reyes, Pia/ }).first().click();
   await h1(page, "Pia Reyes");
   await expect(page.getByText(/^Hired/)).toBeVisible();
   await page.locator("#departmentId").selectOption({ label: "Operations" });
@@ -220,7 +224,7 @@ test("settings: work rules, a new shift and a new leave type", async ({ page }) 
 test("schedule: regular weekly schedule, day overrides, warning when missing, manager limited to own team", async ({ page }) => {
   watch(page);
   await signIn(page, "hr");
-  await page.goto("/schedule");
+  await page.goto("/schedule?view=weekly");
   await h1(page, "Schedule");
   await expect(page.getByText(/(have|has) no regular schedule/)).toBeVisible();
   await expect(page.getByText("Late, undertime and overtime cannot be measured")).toBeVisible();
@@ -247,13 +251,13 @@ test("schedule: regular weekly schedule, day overrides, warning when missing, ma
   await change.getByLabel("To", { exact: true }).fill(wed);
   await change.getByRole("button", { name: "Save changes" }).click();
   await expect(change.getByRole("status")).toContainText("Schedule saved");
-  await page.goto(`/schedule?week=${nextMonday}`);
+  await page.goto(`/schedule?view=weekly&week=${nextMonday}`);
   await expect(page.locator("tr", { hasText: "Test, Eli" }).locator("span.text-warning", { hasText: "Off" })).toHaveCount(1); // only the changed day is orange
   expect(await db.scheduleEntry.count({ where: { employeeId: ids.e1, shiftId: null } })).toBe(1);
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await signIn(page, "mgr");
-  await page.goto("/schedule");
+  await page.goto("/schedule?view=weekly");
   await expect(page.getByLabel("Test, Eli").first()).toBeVisible();
   await expect(page.getByLabel("Test, Eve")).toHaveCount(0);
   await expect(page.getByText("Test, Eve")).toHaveCount(0);
@@ -504,14 +508,16 @@ test("a regular schedule decides which days cost leave", async ({ page }) => {
   // Marco works Tuesday to Saturday, so a Monday-Tuesday leave costs one day.
   await db.regularSchedule.create({ data: { organizationId: org.id, employeeId: ids.mgr, shiftId: shift.id, workDays: [2, 3, 4, 5, 6], effectiveFrom: new Date(`${today}T00:00:00Z`) } }); // same start as the earlier one; the newer row wins
   await signIn(page, "mgr");
+  // Options show the balance after the name ("Sick leave · 5 days available"), so pick by the id behind the name.
+  const pickSick = async () => page.getByLabel("Leave type").selectOption((await page.locator("option", { hasText: /^Sick leave ·/ }).first().getAttribute("value"))!);
   await page.goto("/leave");
-  await page.getByLabel("Leave type").selectOption({ label: "Sick leave" });
+  await pickSick();
   await page.getByLabel("From", { exact: true }).fill(nextMonday);
   await page.getByLabel("To", { exact: true }).fill(addDays(nextMonday, 1));
   await page.getByLabel("Reason").fill("Check-up");
   await page.getByRole("button", { name: "Send request" }).click();
   await expect(page.getByRole("status")).toContainText("Request sent for 1 day.");
-  await page.getByLabel("Leave type").selectOption({ label: "Sick leave" }); // the form resets after a success
+  await pickSick(); // the form resets after a success
   await page.getByLabel("From", { exact: true }).fill(addDays(nextMonday, 6)); // Sunday: not a work day for Marco
   await page.getByLabel("To", { exact: true }).fill(addDays(nextMonday, 6));
   await page.getByLabel("Reason").fill("Sunday only");

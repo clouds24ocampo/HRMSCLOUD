@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/notify";
 import { ROLES } from "@/lib/roles";
 import { EXAM_ORDER, parseOptions, scoreExam, type Answers } from "@/lib/exams";
+import { CRITICAL_DECISION, CRITICAL_DECISION_INSTRUCTIONS, CRITICAL_DECISION_TITLE, psychOptions } from "@/lib/exam-bank";
 
 // One company per install, so the careers page belongs to the first organization.
 // ponytail: with ALLOW_MULTIPLE_ORGS (tests only) this is still the first one; add an org slug to the URL if that ever matters.
@@ -12,8 +13,50 @@ export const careersOrg = () => prisma.organization.findFirst({ orderBy: { creat
 export const openJobs = (organizationId: string) =>
   prisma.jobPosting.findMany({ where: { organizationId, status: "OPEN" }, orderBy: { title: "asc" }, select: { id: true, title: true, description: true, descriptionTl: true, duties: true, dutiesTl: true, openings: true, department: { select: { name: true } } } });
 
+export async function ensureCriticalDecisionExam(organizationId: string) {
+  const existing = await prisma.exam.findFirst({
+    where: { organizationId, kind: "CRITICAL_DECISION" },
+    select: { id: true, _count: { select: { questions: true } } },
+  });
+  if (existing && existing._count.questions > 0) return existing.id;
+  if (existing) {
+    await prisma.examQuestion.createMany({
+      data: CRITICAL_DECISION.map((q, i) => ({
+        examId: existing.id,
+        text: q[1],
+        trait: q[0],
+        options: psychOptions(q, i),
+        sort: i + 1,
+      })),
+    });
+    return existing.id;
+  }
+  const exam = await prisma.exam.create({
+    data: {
+      organizationId,
+      jobId: null,
+      kind: "CRITICAL_DECISION",
+      title: CRITICAL_DECISION_TITLE,
+      instructions: CRITICAL_DECISION_INSTRUCTIONS,
+      timeLimitMin: 60,
+      passingPct: null,
+    },
+  });
+  await prisma.examQuestion.createMany({
+    data: CRITICAL_DECISION.map((q, i) => ({
+      examId: exam.id,
+      text: q[1],
+      trait: q[0],
+      options: psychOptions(q, i),
+      sort: i + 1,
+    })),
+  });
+  return exam.id;
+}
+
 // Exams an applicant of this job must take, in order: corporate commitment, psychological, then position knowledge. Empty exams are skipped.
 export async function examsForJob(organizationId: string, jobId: string) {
+  await ensureCriticalDecisionExam(organizationId).catch(() => null);
   const exams = await prisma.exam.findMany({
     where: { organizationId, active: true, OR: [{ jobId }, { jobId: null }], questions: { some: {} } },
     orderBy: { createdAt: "asc" },

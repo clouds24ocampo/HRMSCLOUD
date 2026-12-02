@@ -3,7 +3,6 @@ import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { csv, csvResponse } from "@/lib/csv";
 import { prisma } from "@/lib/prisma";
-import { isHr } from "@/lib/scope";
 import { getOrgSettings } from "@/lib/settings";
 import { dayKey, formatTime } from "@/lib/time";
 

@@ -8,7 +8,12 @@ export async function getOrgSettings(organizationId: string) {
 
   const org = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { categoryKey: true } });
   return prisma.$transaction(async (tx) => {
-    const settings = await tx.orgSettings.upsert({ where: { organizationId }, update: {}, create: { organizationId } });
+    // A new company's first page asks for its settings from several places at once. One at a time: the others wait here,
+    // then find what the first one created (an upsert alone is not safe against this: both try to create and one crashes the page).
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`org-settings:${organizationId}`}))`;
+    const existing = await tx.orgSettings.findUnique({ where: { organizationId } });
+    if (existing) return existing;
+    const settings = await tx.orgSettings.create({ data: { organizationId } });
     if ((await tx.shiftTemplate.count({ where: { organizationId } })) === 0) {
       await tx.shiftTemplate.createMany({ data: shiftPresetFor(org.categoryKey).map((s) => ({ ...s, organizationId })) });
     }

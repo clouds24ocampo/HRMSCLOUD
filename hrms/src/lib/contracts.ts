@@ -1,3 +1,4 @@
+import { UserError } from "@/lib/user-error";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
@@ -31,7 +32,7 @@ export async function getEmployeeContractContext(employeeId: string, organizatio
     }),
   ]);
 
-  if (!employee) throw new Error("Employee not found.");
+  if (!employee) throw new UserError("Employee not found.");
 
   const fullName = `${employee.firstName} ${employee.lastName}`;
   const address = employee.address?.trim() || "Address on File";
@@ -126,19 +127,19 @@ export async function signContract(contractId: string, employeeUserId: string, n
     include: { employee: true },
   });
 
-  if (!contract) throw new Error("Contract not found.");
+  if (!contract) throw new UserError("Contract not found.");
   if (contract.employee.userId !== employeeUserId) {
-    throw new Error("You are not authorized to sign this contract.");
+    throw new UserError("You are not authorized to sign this contract.");
   }
   if (contract.status === "SIGNED") {
-    throw new Error("This contract has already been signed.");
+    throw new UserError("This contract has already been signed.");
   }
   if (contract.status === "VOID") {
-    throw new Error("This contract has been cancelled.");
+    throw new UserError("This contract has been cancelled.");
   }
   // Only a contract HR has issued can be signed: a draft is not open to the employee yet.
   if (contract.status !== "ISSUED") {
-    throw new Error("This contract is not available for signing.");
+    throw new UserError("This contract is not available for signing.");
   }
 
   const updated = await prisma.contract.update({

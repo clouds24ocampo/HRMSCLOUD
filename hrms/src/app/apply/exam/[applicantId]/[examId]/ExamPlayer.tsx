@@ -13,7 +13,7 @@ import { ExamRunner } from "./ExamRunner";
 export type PlayerInfo = {
   applicantId: string; examId: string; title: string; kindLabel: string; jobTitle: string;
   questionCount: number; timeLimitMin: number; instructions: string | null;
-  psychological: boolean; commitment: boolean;
+  psychological: boolean; commitment: boolean; criticalDecision: boolean;
   // Set once the person has started before: the clock keeps running from the first start.
   resumed: { lang: "en" | "tl"; minutesLeft: number; leaves: number } | null;
 };
@@ -92,7 +92,8 @@ export function ExamPlayer({ info }: { info: PlayerInfo }) {
           <li>You can take this exam only once. It is sent when you press Submit, or when time is up.</li>
           <li><strong>Stay on this screen.</strong> If you change tab, minimize the window, switch to another window or reload the page, the exam goes back to this start screen and the questions are mixed again. The timer does not reset.</li>
           {info.psychological && <li>There are no right or wrong answers. Answer honestly.</li>}
-          {info.commitment && <li>This exam is bonded to the corporation. Before you start you take an oath that your answers are your commitment to it.</li>}
+          {info.criticalDecision && <li><strong>Critical Mindset & Strategic Decision:</strong> Realistic high-stakes operational dilemmas. Evaluates crisis composure, institutional loyalty, compliance integrity, and protection of corporate continuity and well-being under pressure.</li>}
+          {info.commitment && <li><strong>Binding Corporate Covenant:</strong> Every answer you select is permanently recorded in your personnel record as your sworn commitment to the corporation—not just an examination answer. The corporation will look to these answers as your binding standard of conduct and loyalty throughout your tenure.</li>}
         </ul>
         {info.instructions && <p className="mt-4 whitespace-pre-line text-sm text-muted">{info.instructions}</p>}
         <div className="mt-6 space-y-4">

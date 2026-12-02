@@ -11,7 +11,6 @@ import { requireUser, SESSION_COOKIE } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { clearAttempts, tooManyAttempts } from "@/lib/rate-limit";
 import { getOrgSettings } from "@/lib/settings";
-import { isHr } from "@/lib/scope";
 import { getPunchUnlock, setPunchUnlock } from "@/lib/session";
 import { applyStamp, parseStampInput, type ClockResult as StampResult, type StampInput } from "@/lib/stamp";
 import { parseHMS, zonedTimeToUtcWithSeconds } from "@/lib/time";

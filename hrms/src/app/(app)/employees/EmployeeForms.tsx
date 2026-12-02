@@ -10,6 +10,7 @@ import { File201 } from "@/app/(app)/documents/File201";
 import { FILE_201 } from "@/lib/file201";
 import { formatMoney, formatRate, parsePesos } from "@/lib/money";
 import { rates } from "@/lib/ph/calc";
+import { chineseZodiacOf, westernZodiacOf } from "@/lib/birthday";
 import { createEmployeeAction, deleteEmployee, setEmployeeActive, updateAssignment, updateDetails } from "./actions";
 
 type Opt = { id: string; label: string };
@@ -205,10 +206,13 @@ export function AssignmentForm(p: {
 
 export function EditDetailsForm(p: {
   employeeId: string; hasLogin: boolean;
-  current: { firstName: string; lastName: string; email: string; phone: string; address?: string; hireDate: string; username: string };
+  current: { firstName: string; lastName: string; email: string; phone: string; address?: string; birthDate?: string; hireDate: string; username: string };
 }) {
   const { state, pending, formProps } = useKeptForm(updateDetails.bind(null, p.employeeId));
   const c = p.current;
+  const [birthDate, setBirthDate] = useState(c.birthDate ?? "");
+  const previewZodiac = birthDate ? westernZodiacOf(birthDate) : null;
+  const previewChinese = birthDate ? chineseZodiacOf(birthDate) : null;
   return (
     <form {...formProps} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -218,6 +222,14 @@ export function EditDetailsForm(p: {
         <Field label="Phone (optional)" id="phone" type="tel" defaultValue={c.phone} />
         <div className="sm:col-span-2">
           <Field label="Complete residential address (optional)" id="address" defaultValue={c.address ?? ""} placeholder="Unit, Street, Barangay, City, Province" />
+        </div>
+        <div className="space-y-1.5">
+          <Field label="Birthday (optional)" id="birthDate" type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+          {previewZodiac && previewChinese && (
+            <p className="text-xs text-muted">
+              {previewZodiac.symbol} {previewZodiac.name} · {previewChinese.emoji} {previewChinese.label}
+            </p>
+          )}
         </div>
         <Field label="Hire date" id="hireDate" type="date" required defaultValue={c.hireDate} />
         {p.hasLogin && <Field label="Username (optional)" id="username" autoCapitalize="none" spellCheck={false} autoComplete="off" defaultValue={c.username} />}

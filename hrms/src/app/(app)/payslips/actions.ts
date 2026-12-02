@@ -10,7 +10,6 @@ import { MAX_BYTES, safeName, saveFile, sniffType } from "@/lib/documents";
 import { formatMoney, parsePesos } from "@/lib/money";
 import { notify } from "@/lib/notify";
 import { ROLES } from "@/lib/roles";
-import { isHr } from "@/lib/scope";
 import { dbDate } from "@/lib/time";
 import { PAYOUT_METHODS } from "@/lib/payout";
 import type { FormState } from "@/app/login/actions";

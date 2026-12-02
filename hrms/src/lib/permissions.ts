@@ -33,6 +33,7 @@ export const PERMISSIONS = [
   { key: "schedule.edit_past", group: "Time", label: "Change past schedule days", help: "Edit days that are already over.", elevated: true },
   { key: "dtr.view_all", group: "Time", label: "See everyone's time records", help: "Open the DTR of any employee and export everyone.", elevated: true },
   { key: "dtr.correct", group: "Time", label: "Correct time records", help: "Add a missed punch or void a punch.", elevated: true },
+  { key: "location.track", group: "Time", label: "Track employee GPS & live field location", help: "Locate employees on the live GPS map, monitor staff on official trips or field work, view GPS check-in trails, and request live GPS updates.", elevated: true },
   { key: "leave.approve_all", group: "Time", label: "Approve leave for anyone", help: "Decide leave requests of any employee.", elevated: true },
   { key: "overtime.approve_all", group: "Time", label: "Give final overtime approval", help: "The final HR step on overtime requests.", elevated: true },
   // ---- Pay
@@ -56,6 +57,8 @@ export const PERMISSIONS = [
   { key: "settings.manage", group: "Company", label: "Company settings", help: "Time stamps, GPS rules, schedules and other settings.", elevated: true },
   { key: "announcements.post", group: "Company", label: "Post announcements", help: "Write announcements everyone reads on Home.", elevated: true },
   { key: "policies.manage", group: "Company", label: "Publish company policies", help: "Upload, replace and restore policies that need signatures.", elevated: true },
+  { key: "leave.manage_policy", group: "Time", label: "Set up leave types and credits", help: "Configure leave credit policies and install the statutory leaves.", elevated: true },
+  { key: "discipline.manage", group: "People", label: "Disciplinary notices for anyone", help: "Issue, review and see disciplinary notices of any employee, not only the people who report to the account.", elevated: true },
   { key: "handbook.read", group: "Company", label: "Read the company handbook", help: "Open the handbook, read every chapter and acknowledge it. Employees have this by default.", elevated: false },
   { key: "handbook.manage", group: "Company", label: "Edit the company handbook", help: "Edit and install handbook sections.", elevated: true },
   { key: "requests.answer", group: "Company", label: "Answer HR requests", help: "Reply to and close employees' requests.", elevated: true },
@@ -82,11 +85,177 @@ export const GRANTABLE: Perm[] = PERMISSIONS.filter((p) => !(p as P).locked).map
 const TEAM_LEAD_DEFAULTS: Perm[] = ["handbook.read", "team.manage", "schedule.insights", "incentives.award", "learning.enroll", "worksync.start_project", "payslips.own", "requests.own"];
 
 export const ROLE_DEFAULTS: Record<RoleKey, Perm[]> = {
+  // 1. Executive Leadership
   SUPER_ADMIN: PERMISSION_KEYS, // everything, always
-  HR_ADMIN: PERMISSION_KEYS.filter((k) => k !== "access.manage"),
+  EXECUTIVE: [
+    "handbook.read",
+    "team.manage",
+    "schedule.insights",
+    "employees.view_all",
+    "dtr.view_all",
+    "payroll.view",
+    "reports.view",
+    "analytics.view",
+    "audit.view",
+    "performance.manage",
+    "recruitment.access",
+    "worksync.manage_all",
+    "worksync.start_project",
+    "policies.manage",
+    "payslips.own",
+    "requests.own",
+  ],
+  FINANCE_DIRECTOR: [
+    "handbook.read",
+    "team.manage",
+    "schedule.insights",
+    "payroll.view",
+    "payroll.manage",
+    "payslips.own",
+    "payslips.view_all",
+    "payslips.record_payment",
+    "cashadvance.decide",
+    "incentives.award",
+    "reports.view",
+    "audit.view",
+    "employees.view_all",
+    "dtr.view_all",
+    "requests.own",
+  ],
+  LEGAL_COUNSEL: [
+    "handbook.read",
+    "handbook.manage",
+    "contracts.manage",
+    "policies.manage",
+    "documents.view_all",
+    "audit.view",
+    "reports.view",
+    "employees.view_all",
+    "payslips.own",
+    "requests.own",
+  ],
+  IT_ADMIN: [
+    "handbook.read",
+    "worksync.manage_all",
+    "worksync.start_project",
+    "settings.manage",
+    "announcements.post",
+    "schedule.insights",
+    "audit.view",
+    "reports.view",
+    "payslips.own",
+    "requests.own",
+  ],
+
+  // 2. Management & Supervision
+  // Everything except what must be given on purpose: access control (Super Admin only) and tracking employees' live GPS location.
+  HR_ADMIN: PERMISSION_KEYS.filter((k) => k !== "access.manage" && k !== "location.track"),
+  DEPT_HEAD: [
+    "handbook.read",
+    "team.manage",
+    "employees.view_all",
+    "schedule.insights",
+    "schedule.plan_all",
+    "dtr.view_all",
+    "leave.approve_all",
+    "overtime.approve_all",
+    "performance.manage",
+    "learning.manage",
+    "learning.enroll",
+    "incentives.award",
+    "reports.view",
+    "worksync.start_project",
+    "payslips.own",
+    "requests.own",
+  ],
+  ASSISTANT_HEAD: [
+    "handbook.read",
+    "team.manage",
+    "schedule.insights",
+    "schedule.plan_all",
+    "leave.approve_all",
+    "overtime.approve_all",
+    "performance.manage",
+    "learning.enroll",
+    "incentives.award",
+    "reports.view",
+    "worksync.start_project",
+    "payslips.own",
+    "requests.own",
+  ],
   MANAGER: TEAM_LEAD_DEFAULTS,
+  TEAM_LEAD: TEAM_LEAD_DEFAULTS,
+
+  // 3. Corporate Functional Specialists
+  PAYROLL_OFFICER: [
+    "handbook.read",
+    "payroll.view",
+    "payroll.manage",
+    "payslips.own",
+    "payslips.view_all",
+    "payslips.record_payment",
+    "cashadvance.decide",
+    "dtr.view_all",
+    "employees.view_all",
+    "reports.view",
+    "requests.own",
+  ],
+  RECRUITER: [
+    "handbook.read",
+    "recruitment.access",
+    "recruitment.hire",
+    "employees.view_all",
+    "documents.view_all",
+    "payslips.own",
+    "requests.own",
+  ],
+  HR_OFFICER: [
+    "handbook.read",
+    "handbook.manage",
+    "employees.view_all",
+    "employees.add",
+    "employees.edit",
+    "checklists.manage",
+    "documents.view_all",
+    "documents.manage",
+    "contracts.manage",
+    "id.manage",
+    "requests.answer",
+    "policies.manage",
+    "payslips.own",
+    "requests.own",
+  ],
+  TRAINING_OFFICER: [
+    "handbook.read",
+    "learning.manage",
+    "learning.enroll",
+    "performance.manage",
+    "employees.view_all",
+    "payslips.own",
+    "requests.own",
+  ],
+  INTERNAL_AUDITOR: [
+    "handbook.read",
+    "audit.view",
+    "reports.view",
+    "analytics.view",
+    "employees.view_all",
+    "documents.view_all",
+    "payroll.view",
+    "dtr.view_all",
+    "schedule.insights",
+    "payslips.own",
+    "requests.own",
+  ],
+
+  // 4. Staff & Contingent Workforce
   EMPLOYEE: ["handbook.read", "payslips.own", "requests.own"],
+  PROBATIONARY: ["handbook.read", "payslips.own", "requests.own"],
   SUBCONTRACTOR: ["handbook.read"],
+  CONSULTANT: ["handbook.read", "worksync.start_project"],
+  INTERN: ["handbook.read", "requests.own"],
+
+  // 5. External Job Applicants
   APPLICANT: [],
 };
 export const isBuiltInRole = (key: string): key is RoleKey => key in ROLE_DEFAULTS;
@@ -95,10 +264,15 @@ export const isBuiltInRole = (key: string): key is RoleKey => key in ROLE_DEFAUL
 export const FIXED_ROLES: string[] = ["SUPER_ADMIN", "APPLICANT"];
 
 export type RoleLike = { key: string; permissions?: readonly string[] | null };
-// The permissions a role gives: built-in roles from the defaults above, custom roles from what was chosen for them.
+// The permissions a role gives: customized permissions if set, built-in defaults, or chosen for custom roles.
 export function rolePerms(role: RoleLike): Perm[] {
+  if (role.key === "SUPER_ADMIN") return PERMISSION_KEYS;
+  if (role.key === "APPLICANT") return [];
+  if (role.permissions && role.permissions.length > 0) {
+    return role.permissions.filter((p): p is Perm => isPerm(p) && GRANTABLE.includes(p as Perm));
+  }
   if (isBuiltInRole(role.key)) return ROLE_DEFAULTS[role.key];
-  return (role.permissions ?? []).filter((p): p is Perm => isPerm(p) && GRANTABLE.includes(p as Perm));
+  return [];
 }
 
 // Role + extra - removed. The Super Admin role cannot lose anything.
@@ -126,6 +300,7 @@ export const PAGE_PERMS: Record<string, "BASE" | "APPLICANT" | Perm[]> = {
   "/schedule/live": ["schedule.insights"],
   "/schedule/analytics": ["schedule.insights"],
   "/dtr": "BASE",
+  "/location": ["location.track"],
   "/leave": ["team.manage", "leave.approve_all"],
   "/overtime": ["team.manage", "overtime.approve_all"],
   "/worksync": "BASE",
@@ -137,7 +312,7 @@ export const PAGE_PERMS: Record<string, "BASE" | "APPLICANT" | Perm[]> = {
   "/recruitment": ["recruitment.access"],
   "/performance": ["performance.manage", "team.manage"],
   "/learning": ["learning.manage", "team.manage"],
-  "/documents": ["documents.view_all", "documents.manage"],
+  "/documents": "BASE",
   "/requests": ["requests.own", "requests.answer"],
   "/locate": "BASE",
   "/id": ["id.manage", "team.manage"],
@@ -180,13 +355,26 @@ export function entryLevelProblem(level: Level | null | undefined, perms: Iterab
 
 // ---- the role a position usually gets
 export const LEVEL_ROLE_NAME: Record<Level, string> = {
-  ENTRY: "Employee", TEAM_LEAD: "Team Leader", MANAGER: "Manager", ASSISTANT_HEAD: "Assistant Department Head", DEPT_HEAD: "Department Head", EXECUTIVE: "Executive",
+  ENTRY: "Employee",
+  TEAM_LEAD: "Team Leader",
+  MANAGER: "Manager",
+  ASSISTANT_HEAD: "Assistant Department Head",
+  DEPT_HEAD: "Department Head",
+  EXECUTIVE: "Executive",
 };
 // Picks from the roles that exist: a company role named like the level's usual role wins, else the built-in one that fits.
 export function suggestRole<R extends { key: string; name: string }>(level: Level | null | undefined, roles: R[]): R | null {
   if (!level) return null;
   const byName = roles.find((r) => !isBuiltInRole(r.key) && r.name.trim().toLowerCase() === LEVEL_ROLE_NAME[level].toLowerCase());
   if (byName) return byName;
+  const preferredKey =
+    level === "ENTRY" ? "EMPLOYEE" :
+    level === "EXECUTIVE" ? "EXECUTIVE" :
+    level === "DEPT_HEAD" ? "DEPT_HEAD" :
+    level === "ASSISTANT_HEAD" ? "ASSISTANT_HEAD" :
+    level === "TEAM_LEAD" ? "TEAM_LEAD" : "MANAGER";
+  const found = roles.find((r) => r.key === preferredKey);
+  if (found) return found;
   const fallback: RoleKey = level === "ENTRY" ? "EMPLOYEE" : "MANAGER";
   return roles.find((r) => r.key === fallback) ?? null;
 }

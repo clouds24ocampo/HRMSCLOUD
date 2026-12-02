@@ -1,14 +1,15 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { createSession, deleteSession } from "@/lib/session";
 import { isCookieSecure, SESSION_COOKIE } from "@/lib/auth";
-import { clearAttempts, tooManyAttempts } from "@/lib/rate-limit";
+import { clearAttempts, isLimited, recordHit } from "@/lib/rate-limit";
+import { extractClientIp } from "@/lib/security-guard";
 import { DB_DOWN_MESSAGE, isDbDown } from "@/lib/db-health";
 import type { FormState } from "@/app/login/actions";
 
@@ -26,22 +27,45 @@ export async function loginApplicant(prev: FormState, form: FormData): Promise<F
 }
 
 async function inner(_: FormState, form: FormData): Promise<FormState> {
-  const parsed = z.object({ email: z.email(), password: z.string().min(1) }).safeParse({ email: String(form.get("email") ?? "").trim().toLowerCase(), password: form.get("password") });
+  const parsed = z.object({ email: z.email(), password: z.string().min(1) }).safeParse({
+    email: String(form.get("email") ?? "").trim().toLowerCase(),
+    password: form.get("password"),
+  });
   if (!parsed.success) return { error: "Enter your email and your password." };
   const { email, password } = parsed.data;
-  if (tooManyAttempts(`applicant-login:${email}`)) return { error: "Too many attempts. Try again in 15 minutes." };
+
+  let clientIp = "unknown-ip";
+  try {
+    const h = await headers();
+    clientIp = extractClientIp((name) => h.get(name));
+  } catch {
+    // headers unavailable in certain environments
+  }
+
+  const accountKey = `applicant-login:${email}`;
+  const ipKey = clientIp === "unknown-ip" ? null : `applicant-ip:${clientIp}`;
+  if (isLimited(accountKey, 5)) return { error: "Too many failed attempts. Try again in 15 minutes." };
+  if (ipKey && isLimited(ipKey, 25)) return { error: "Too many login attempts from this network. Try again in 15 minutes." };
 
   const user = await prisma.user.findUnique({ where: { email }, include: { role: { select: { key: true } } } });
   const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   // Staff accounts are refused here without a hint that they exist: the staff sign-in is the place for them.
   if (!user || !valid || !user.active || user.role.key !== "APPLICANT") {
+    recordHit(accountKey);
+    if (ipKey) recordHit(ipKey);
     if (user?.role.key === "APPLICANT") await audit(user.id, "portal.login_failed", "User", user.id, undefined, user.organizationId);
     return { error: WRONG };
   }
 
-  clearAttempts(`applicant-login:${email}`);
+  clearAttempts(accountKey);
   const { token, expiresAt } = await createSession(user.id);
-  (await cookies()).set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: isCookieSecure(), path: "/", expires: expiresAt });
+  (await cookies()).set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isCookieSecure(),
+    path: "/",
+    expires: expiresAt,
+  });
   await audit(user.id, "portal.login", "User", user.id, undefined, user.organizationId);
   redirect("/apply");
 }

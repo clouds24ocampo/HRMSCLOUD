@@ -6,11 +6,11 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { POLICY_KIND_LABEL } from "@/lib/policies";
-import { isHr } from "@/lib/scope";
 import { formatDay, formatTime, dayKey } from "@/lib/time";
 import { getOrgSettings } from "@/lib/settings";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { SignPolicyForm } from "../PolicyForms";
+import { DualPartySignoffCertificate } from "@/components/DualPartySignoff";
 
 export default async function PolicyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ employee?: string }> }) {
   const me = await requireUser("/policies");
@@ -39,32 +39,49 @@ export default async function PolicyPage({ params, searchParams }: { params: Pro
         subtitle={`${POLICY_KIND_LABEL[p.kind]} · version ${p.version}${p.archivedAt ? " · replaced by a newer version" : ""}`}
         action={p.requiresSignature ? mySig ? <Badge tone="success">Signed</Badge> : <Badge tone="danger">Not signed</Badge> : <Badge>For reading</Badge>}
       />
-      <Card>
-        {p.storageKey ? (
+
+      {/* Direct Policy Document Viewer */}
+      {p.storageKey ? (
+        <Card>
           <div className="space-y-2">
             <iframe src={`/policies/${p.id}/file`} title={p.title} className="h-[70vh] w-full rounded-xl border border-line bg-white" />
             <a href={`/policies/${p.id}/file`} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-brand hover:underline print:hidden">Open the PDF in a new tab</a>
           </div>
-        ) : (
-          <div className="whitespace-pre-line text-sm leading-relaxed">{p.body}</div>
-        )}
-        <p className="mt-4 break-all text-xs text-muted">Document fingerprint (SHA-256): {p.contentHash}</p>
-      </Card>
+          <p className="mt-4 break-all text-xs text-muted">Document fingerprint (SHA-256): {p.contentHash}</p>
+        </Card>
+      ) : (
+        <Card className="space-y-4">
+          <div className="whitespace-pre-line text-sm leading-relaxed text-ink font-serif sm:text-base">
+            {p.body}
+          </div>
+          <p className="border-t border-line pt-3 break-all text-xs text-muted">Document fingerprint (SHA-256): {p.contentHash}</p>
+        </Card>
+      )}
 
+      {/* When Signed: Dual-Party Execution Certificate with Left Company Rep & Right Employee Signatory */}
       {mySig ? (
-        <Card className="space-y-2">
-          <h2 className="font-semibold">{own ? "Your signature" : "Signature"}</h2>
-          <img src={`/policies/signature/${mySig.id}`} alt={`Signature of ${mySig.signedName}`} className="h-20 max-w-xs rounded-lg border border-line bg-white object-contain p-1" />
-          <p className="text-sm">{mySig.signedName} · {when(mySig.createdAt)}</p>
-          <p className="text-xs text-muted">Recorded from {mySig.ipAddress ?? "unknown address"}. Covers exactly the document with the fingerprint above{mySig.contentHash === p.contentHash ? "" : " (fingerprint differs: check the version)"}.</p>
-        </Card>
+        <DualPartySignoffCertificate
+          organizationName={me.organization.name}
+          companyRepresentativeName={`${me.organization.name} Policy & Compliance Committee`}
+          companyRepresentativeTitle="Corporate Governance, Legal & HR"
+          employeeName={mySig.signedName}
+          signatureImageUrl={`/policies/signature/${mySig.id}`}
+          signedAt={mySig.createdAt}
+          contentHash={p.contentHash}
+          ipAddress={mySig.ipAddress}
+          timezone={tz}
+        />
       ) : own && p.requiresSignature && !p.archivedAt ? (
-        <Card>
-          <h2 className="mb-3 font-semibold">Sign this document</h2>
-          <SignPolicyForm policyId={p.id} defaultName={me.name} />
-        </Card>
+        /* When Unsigned: Image-Matched E-Signature Card */
+        <div className="space-y-2">
+          <div className="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+            <h2 className="mb-4 font-semibold text-lg text-ink">Sign this document</h2>
+            <SignPolicyForm policyId={p.id} defaultName={me.name} />
+          </div>
+        </div>
       ) : null}
 
+      {/* HR Signatures Tracking Table */}
       {hr && (
         <Card className="space-y-3">
           <h2 className="font-semibold">Signatures <Badge tone="success">{all.length} signed</Badge> {unsigned.length > 0 && <Badge tone="danger">{unsigned.length} not yet</Badge>}</h2>

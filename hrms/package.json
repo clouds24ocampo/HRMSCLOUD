@@ -8,6 +8,7 @@
     "start": "node scripts/ensure-db.mjs && next start -H 0.0.0.0 -p 3300",
     "lint": "eslint",
     "test": "vitest run",
+    "test:watch": "vitest",
     "generate": "prisma generate",
     "pretypecheck": "prisma generate",
     "pretest": "prisma generate",
@@ -17,6 +18,7 @@
     "handbook:seed": "tsx prisma/seed-handbook.ts",
     "org:seed": "tsx prisma/seed-org.ts",
     "commitment:seed": "tsx prisma/seed-commitment.ts",
+    "critical-decision:seed": "tsx prisma/seed-critical-decision.ts",
     "exams:translate": "tsx prisma/translate-exams.ts",
     "demo:seed": "tsx prisma/demo.ts",
     "demo:remove": "tsx prisma/demo.ts remove",
@@ -31,7 +33,7 @@
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "@react-three/fiber": "^9.8.1",
+    "@react-three/fiber": "^9.8.2",
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.5",
     "lucide-react": "^1.61.0",
@@ -42,7 +44,7 @@
     "qrcode": "^1.5.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "three": "^0.186.1",
+    "three": "^0.187.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
@@ -55,7 +57,7 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/three": "^0.186.0",
+    "@types/three": "^0.187.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "prisma": "^7.10.0",

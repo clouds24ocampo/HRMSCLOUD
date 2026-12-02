@@ -5,7 +5,7 @@
 // cannot give both approvals unless they are a Super Admin.
 import { prisma } from "@/lib/prisma";
 import { ROLES } from "@/lib/roles";
-import { isHr, type Actor } from "@/lib/scope";
+import { type Actor } from "@/lib/scope";
 
 export type OtStep = "HEAD" | "FINAL";
 type Row = { id: string; managerId: string | null };

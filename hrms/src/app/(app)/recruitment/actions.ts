@@ -1,5 +1,6 @@
 "use server";
 
+import { UserError, userMessage } from "@/lib/user-error";
 import { DEFAULT_TIMEZONE } from "@/lib/locale";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -216,7 +217,7 @@ export async function hireApplicant(id: string, _: FormState, form: FormData): P
     let user = login ? await tx.user.create({ data: { organizationId: orgId, name: a.name, email: login.email, passwordHash: login.passwordHash, roleId: login.roleId, mustChangePassword: true } }) : null;
     if (a.profile) {
       const role = await tx.role.findUnique({ where: { key: engagement === "SUBCONTRACTOR" ? ROLES.SUBCONTRACTOR : ROLES.EMPLOYEE } });
-      if (!role) throw new Error(`${ENGAGEMENT_LABEL[engagement]} role is missing. Run the database seed.`);
+      if (!role) throw new UserError(`${ENGAGEMENT_LABEL[engagement]} role is missing. Run the database seed.`);
       user = await tx.user.update({ where: { id: a.profile.userId }, data: { roleId: role.id } }); // applicant account -> employee or subcontractor account
     }
     const created = await createEmployee(tx, orgId, me.id, {
@@ -383,7 +384,7 @@ export async function issueContract(id: string, _: FormState, form: FormData): P
       startDate: dbDate(d.startDate), address: d.address, pay: d.pay, customBody: d.customBody, issuedById: me.id,
     });
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Could not issue the contract." };
+    return { error: userMessage(e, "Could not issue the contract.") };
   }
   done(a.jobId);
   return { ok: "Contract sent. The applicant can read and sign it in their portal." };
@@ -398,7 +399,7 @@ export async function cancelContract(contractId: string, _: FormState, form: For
   try {
     await voidApplicantContract({ organizationId: me.organizationId, contractId, reason: reason.data, byId: me.id });
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Could not cancel the contract." };
+    return { error: userMessage(e, "Could not cancel the contract.") };
   }
   done(c.applicant.jobId);
   return { ok: "Contract cancelled. You can issue a new one." };

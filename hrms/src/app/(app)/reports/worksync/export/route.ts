@@ -4,8 +4,6 @@ import { audit } from "@/lib/audit";
 import { csv, csvResponse } from "@/lib/csv";
 import { getMyEmployee } from "@/lib/employees";
 import { prisma } from "@/lib/prisma";
-import { ROLES } from "@/lib/roles";
-import { isHr } from "@/lib/scope";
 import { getOrgSettings } from "@/lib/settings";
 import { dayKey, formatTime } from "@/lib/time";
 import { loadReportData, nameMap, projectScope } from "@/lib/worksync-data";

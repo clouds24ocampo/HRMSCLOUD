@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { getOrgSettings } from "@/lib/settings";
-import { isHr } from "@/lib/scope";
 import { formatMoney } from "@/lib/money";
 import { activeCutoffs, payBreakdown } from "@/lib/pay-breakdown";
 import { dayKey, dbDate, formatDay, keyOfDbDate } from "@/lib/time";

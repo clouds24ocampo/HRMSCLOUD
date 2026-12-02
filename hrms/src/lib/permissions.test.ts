@@ -12,7 +12,7 @@ const HR = ["SUPER_ADMIN", "HR_ADMIN"];
 const BEFORE: Record<string, string[]> = {
   "/dashboard": ALL, "/employees": TEAM, "/organization": HR, "/schedule": ALL, "/schedule/live": TEAM, "/schedule/analytics": TEAM, "/dtr": ALL, "/leave": TEAM, "/overtime": TEAM,
   "/worksync": ALL, "/notifications": ALL, "/payroll": HR, "/payslips": INTERNAL, "/settings": HR, "/audit": HR, "/recruitment": HR, "/performance": TEAM, "/learning": TEAM,
-  "/documents": HR, "/requests": INTERNAL, "/locate": ALL, "/id": TEAM, "/profile": ALL, "/id/design": HR, "/chat": ALL, "/policies": ALL, "/handbook": ALL, "/contracts": ALL,
+  "/documents": ALL, "/requests": INTERNAL, "/locate": ALL, "/id": TEAM, "/profile": ALL, "/id/design": HR, "/chat": ALL, "/policies": ALL, "/handbook": ALL, "/contracts": ALL,
   "/daily-report": ALL, "/cash-advance": ALL, "/incentives": ALL, "/announcements": HR, "/reports": HR, "/analytics": HR, "/admin/users": ["SUPER_ADMIN"],
 };
 
@@ -45,7 +45,8 @@ describe("built-in roles keep their access", () => {
     expect(sa.size).toBe(PERMISSIONS.length);
     const hr = effectivePerms({ key: ROLES.HR_ADMIN });
     expect(hr.has("access.manage")).toBe(false);
-    expect(hr.size).toBe(PERMISSIONS.length - 1);
+    expect(hr.size).toBe(PERMISSIONS.length - 2);
+    expect(hr.has("location.track")).toBe(false); // live GPS tracking is never a default: Super Admin, or given on purpose
   });
 });
 

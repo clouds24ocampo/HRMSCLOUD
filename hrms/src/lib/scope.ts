@@ -28,11 +28,44 @@ export function descendantIds(rows: { id: string; managerId: string | null }[], 
 // null means "everyone in the organization".
 export async function visibleEmployeeIds(actor: Actor, myEmployeeId: string): Promise<string[] | null> {
   if (actor.perms.has("employees.view_all")) return null;
-  if (actor.perms.has("team.manage")) {
-    const rows = await prisma.employee.findMany({ where: { organizationId: actor.organizationId }, select: { id: true, managerId: true } });
+  const rows = await prisma.employee.findMany({ where: { organizationId: actor.organizationId }, select: { id: true, managerId: true } });
+  const hasSubordinates = rows.some((r) => r.managerId === myEmployeeId);
+  if (actor.perms.has("team.manage") || hasSubordinates) {
     return descendantIds(rows, myEmployeeId);
   }
   return [myEmployeeId];
+}
+
+// Upline supervisor chain: direct manager, manager's manager, etc.
+export function uplineChain(rows: { id: string; managerId: string | null }[], employeeId: string): string[] {
+  const byId = new Map(rows.map((r) => [r.id, r.managerId]));
+  const upline: string[] = [];
+  let curr = byId.get(employeeId);
+  const seen = new Set<string>();
+  while (curr && !seen.has(curr)) {
+    seen.add(curr);
+    upline.push(curr);
+    curr = byId.get(curr);
+  }
+  return upline;
+}
+
+// Checks if `supervisorId` is the immediate direct line manager of `employeeId`.
+export function isDirectSupervisor(rows: { id: string; managerId: string | null }[], employeeId: string, supervisorId: string): boolean {
+  const emp = rows.find((r) => r.id === employeeId);
+  return emp?.managerId === supervisorId;
+}
+
+// Checks if `approverId` is in the upline chain (direct or higher) of `employeeId`.
+export function isUplineSupervisor(rows: { id: string; managerId: string | null }[], employeeId: string, approverId: string): boolean {
+  const chain = uplineChain(rows, employeeId);
+  return chain.includes(approverId);
+}
+
+// Checks if `approverId` is a higher supervisor strictly above the immediate direct supervisor.
+export function isHigherUpline(rows: { id: string; managerId: string | null }[], employeeId: string, approverId: string): boolean {
+  const chain = uplineChain(rows, employeeId);
+  return chain.length > 1 && chain.slice(1).includes(approverId);
 }
 
 // Prisma where-fragment for employee queries: always org-scoped, plus the chain limit.

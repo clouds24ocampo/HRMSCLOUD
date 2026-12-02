@@ -1,11 +1,12 @@
 "use server";
 
+import { userMessage } from "@/lib/user-error";
+import { verifyLegalSignatureSubmission } from "@/lib/legal-signature";
 import { can } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { isHr } from "@/lib/scope";
 import { getMyEmployee } from "@/lib/employees";
 import { acknowledgeHandbook, installItHandbook } from "@/lib/handbook";
 import type { FormState } from "@/app/login/actions";
@@ -15,13 +16,31 @@ export async function acknowledgeHandbookAction(_: FormState, form: FormData): P
   const me = await requireUser("/handbook");
   const mine = await getMyEmployee(me);
   const note = (form.get("note") as string) || undefined;
+  const verified = await verifyLegalSignatureSubmission(me.id, form, {
+    documentRef: `handbook:${me.organizationId}:v1`,
+  });
+  if ("error" in verified) return { error: verified.error };
+  const { record } = verified;
+
+  const payload = JSON.stringify({
+    note: note || "Employee handbook read and legally acknowledged under R.A. 8792",
+    signedName: record.signedName,
+    signatureImage: record.signatureImage,
+    authenticated: true,
+    authMethod: record.authMethod,
+    legalConsentAccepted: record.consentAccepted,
+    consentVersion: record.consentVersion,
+    sealHash: record.sealHash,
+    userAgent: record.userAgent,
+    timestamp: record.signedAt,
+  });
 
   try {
-    await acknowledgeHandbook(mine.id, me.organizationId, 1, note);
+    await acknowledgeHandbook(mine.id, me.organizationId, 1, payload, record.ipAddress ?? undefined);
     revalidatePath("/handbook");
-    return { ok: "Thank you! Your acknowledgment of the Company Handbook has been officially recorded." };
+    return { ok: "Thank you! The Company Handbook has been legally signed and authenticated under R.A. 8792." };
   } catch (e: unknown) {
-    return { error: e instanceof Error ? e.message : "Failed to record acknowledgment." };
+    return { error: userMessage(e, "Failed to record acknowledgment.") };
   }
 }
 

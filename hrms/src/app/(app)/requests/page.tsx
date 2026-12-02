@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { getOrgSettings } from "@/lib/settings";
-import { isHr } from "@/lib/scope";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { NewRequestForm, RespondForm } from "./RequestForms";
 import { REQUEST_CATEGORIES } from "@/lib/labels";

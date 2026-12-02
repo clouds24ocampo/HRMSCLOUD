@@ -1,12 +1,13 @@
 "use server";
 
+import { userMessage } from "@/lib/user-error";
+import { verifyLegalSignatureSubmission } from "@/lib/legal-signature";
 import { can } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { isHr } from "@/lib/scope";
 import { createContract, restoredStatus, signContract, type ContractTemplateKey } from "@/lib/contracts";
 import type { FormState } from "@/app/login/actions";
 import { audit } from "@/lib/audit";
@@ -18,7 +19,7 @@ export async function createContractAction(_: FormState, form: FormData): Promis
   const parsed = z
     .object({
       employeeId: z.string().min(1, "Select an employee."),
-      templateKey: z.enum(["REGULAR", "PROBATIONARY", "PROJECT_BASED", "CONSULTANT"]),
+      templateKey: z.string().min(1, "Select a valid contract template."),
       customBody: z.string().optional(),
       autoIssue: z.string().optional(),
     })
@@ -40,21 +41,39 @@ export async function createContractAction(_: FormState, form: FormData): Promis
     revalidatePath(`/employees/${parsed.data.employeeId}`);
     return { ok: "Contract generated and saved successfully.", contractId: contract.id };
   } catch (e: unknown) {
-    return { error: e instanceof Error ? e.message : "Failed to generate contract." };
+    return { error: userMessage(e, "Failed to generate contract.") };
   }
 }
 
 export async function signContractAction(contractId: string, _: FormState, form: FormData): Promise<FormState> {
   const me = await requireUser("/contracts");
   const note = (form.get("note") as string) || null;
+  const verified = await verifyLegalSignatureSubmission(me.id, form, {
+    documentRef: `contract:${contractId}`,
+  });
+  if ("error" in verified) return { error: verified.error };
+  const { record } = verified;
+
+  const signaturePayload = JSON.stringify({
+    note: note?.trim() || "Legally signed electronically on HRMS under R.A. 8792",
+    signedName: record.signedName,
+    signatureImage: record.signatureImage,
+    authenticated: true,
+    authMethod: record.authMethod,
+    legalConsentAccepted: record.consentAccepted,
+    consentVersion: record.consentVersion,
+    sealHash: record.sealHash,
+    userAgent: record.userAgent,
+    timestamp: record.signedAt,
+  });
 
   try {
-    await signContract(contractId, me.id, note);
+    await signContract(contractId, me.id, signaturePayload, record.ipAddress);
     revalidatePath("/contracts");
     revalidatePath(`/contracts/${contractId}`);
-    return { ok: "Contract signed successfully." };
+    return { ok: "Contract legally authenticated and signed under R.A. 8792." };
   } catch (e: unknown) {
-    return { error: e instanceof Error ? e.message : "Failed to sign contract." };
+    return { error: userMessage(e, "Failed to sign contract.") };
   }
 }
 

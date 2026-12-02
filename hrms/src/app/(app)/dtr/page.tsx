@@ -7,8 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { getOrgSettings } from "@/lib/settings";
-import { employeeScope, isHr } from "@/lib/scope";
-import { ROLES } from "@/lib/roles";
+import { employeeScope } from "@/lib/scope";
 import { getClockInfo } from "@/lib/clock";
 import { punchLabel } from "@/lib/punch";
 import { getStampTypes } from "@/lib/stamps";
@@ -17,6 +16,7 @@ import { restDayViolations, type DtrStatus } from "@/lib/dtr";
 import { addDays, dayKey, daysBetween, formatDay, formatDuration, formatDurationPrecise, formatTimePrecise, weekStart } from "@/lib/time";
 import { aggregateByMonth, aggregateByWeek, summarizeProductivity } from "@/lib/productivity";
 import { ClockCard } from "@/components/ClockCard";
+import { LiveGpsShareCard } from "@/components/LiveGpsShareCard";
 import { Badge, Card, EmptyState, PageHeader, Stat, buttonClass, ghostClass, inputClass } from "@/components/ui";
 
 import { ManualPunchForm, VoidForm } from "./DtrForms";
@@ -34,7 +34,7 @@ const STATUS: Record<DtrStatus, { label: string; tone: "success" | "warning" | "
 const CONTEXT = { OFFICE: "Office", FIELD: "Field work / Client site", REMOTE: "Remote", CLIENT_SITE: "Field work / Client site" } as const;
 const isKey = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
-export default async function DtrPage({ searchParams }: { searchParams: Promise<{ employee?: string; from?: string; to?: string; view?: string }> }) {
+export default async function DtrPage({ searchParams }: { searchParams: Promise<{ employee?: string; from?: string; to?: string; view?: string; checkin?: string }> }) {
   const me = await requireUser("/dtr");
   const sp = await searchParams;
   const settings = await getOrgSettings(me.organizationId);
@@ -52,13 +52,21 @@ export default async function DtrPage({ searchParams }: { searchParams: Promise<
   const scope = await employeeScope(me, mine.id);
   const people = await prisma.employee.findMany({
     where: scope,
-    select: { id: true, firstName: true, lastName: true, employeeNo: true },
+    select: { id: true, firstName: true, lastName: true, employeeNo: true, managerId: true },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     take: 300,
   });
+  const directPeople = people.filter((p) => p.managerId === mine.id);
+  const indirectPeople = people.filter((p) => p.id !== mine.id && p.managerId !== mine.id);
   const employeeId = sp.employee ?? mine.id;
-  const data = await loadDtr(me, mine.id, employeeId, from, to, tz, settings.graceMinutes);
+  const [data, approvals] = await Promise.all([
+    loadDtr(me, mine.id, employeeId, from, to, tz, settings.graceMinutes),
+    prisma.dtrApproval.findMany({
+      where: { organizationId: me.organizationId, employeeId, dayKey: { gte: from, lte: to } },
+    }),
+  ]);
   if (!data) notFound();
+  const approvalByDay = new Map(approvals.map((a) => [a.dayKey, a]));
 
   const stampOptions = hr
     ? (await getStampTypes(me.organizationId, true)).flatMap((t) =>
@@ -96,6 +104,9 @@ export default async function DtrPage({ searchParams }: { searchParams: Promise<
         subtitle={`${data.employee.firstName} ${data.employee.lastName} · ${data.employee.employeeNo}. 100% timestamp precision. Working hours vs issues & breaks. Times are ${tz}.`}
         action={
           <span className="flex flex-wrap gap-2">
+            {can(me, "location.track") && (
+              <Link href="/location" className={ghostClass}>📍 Live GPS Map</Link>
+            )}
             <a href={`/dtr/report?${new URLSearchParams({ employee: employeeId, from, to })}`} className={ghostClass}>Download PDF</a>
             {(hr || can(me, "team.manage")) && <a href={`/dtr/report?${new URLSearchParams({ employee: "all", from, to })}`} className={ghostClass}>PDF, everyone</a>}
             <a href={`/dtr/export?${new URLSearchParams({ employee: employeeId, from, to })}`} className={ghostClass}>Download CSV</a>
@@ -119,15 +130,28 @@ export default async function DtrPage({ searchParams }: { searchParams: Promise<
       )}
 
       {clock && <ClockCard {...clock} timezone={tz} />}
+      {own && <LiveGpsShareCard highlighted={sp.checkin === "1"} />}
 
       <form className="flex flex-wrap items-end gap-2" role="search">
         {people.length > 1 && (
           <label className="block min-w-0 flex-1 basis-56 text-sm font-medium">
             Person
             <select name="employee" defaultValue={employeeId} className={inputClass}>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>{p.lastName}, {p.firstName} · {p.employeeNo}</option>
-              ))}
+              <option value={mine.id}>Me ({mine.firstName} {mine.lastName})</option>
+              {directPeople.length > 0 && (
+                <optgroup label="Direct Reports">
+                  {directPeople.filter((p) => p.id !== mine.id).map((p) => (
+                    <option key={p.id} value={p.id}>{p.lastName}, {p.firstName} · {p.employeeNo}</option>
+                  ))}
+                </optgroup>
+              )}
+              {indirectPeople.length > 0 && (
+                <optgroup label="Subordinate Downline">
+                  {indirectPeople.filter((p) => p.id !== mine.id).map((p) => (
+                    <option key={p.id} value={p.id}>{p.lastName}, {p.firstName} · {p.employeeNo}</option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </label>
         )}
@@ -237,6 +261,15 @@ export default async function DtrPage({ searchParams }: { searchParams: Promise<
                         </span>
                         <span className="flex flex-1 flex-wrap items-center gap-1.5">
                           <Badge tone={st.tone}>{st.label}</Badge>
+                          {approvalByDay.get(r.day)?.status === "APPROVED_BY_UPLINE" ? (
+                            <Badge tone="success"><Icon name="done" className={ICON_INLINE} /> Approved (Tier 1 & 2)</Badge>
+                          ) : approvalByDay.get(r.day)?.status === "APPROVED_BY_SUPERVISOR" ? (
+                            <Badge tone="brand"><Icon name="checked" className={ICON_INLINE} /> Supv Approved (Pending Upline)</Badge>
+                          ) : approvalByDay.get(r.day)?.status === "REJECTED" ? (
+                            <Badge tone="danger"><Icon name="close" className={ICON_INLINE} /> DTR Rejected</Badge>
+                          ) : (
+                            <Badge tone="neutral"><Icon name="clock" className={ICON_INLINE} /> DTR Pending</Badge>
+                          )}
                           {showFlags && issSec > 0 && (
                             <Badge tone="warning"><Icon name="warning" className={ICON_INLINE} /> Issue {formatDurationPrecise(issSec)}</Badge>
                           )}

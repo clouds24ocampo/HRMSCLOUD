@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { ensurePolicies, POLICY_KIND_LABEL } from "@/lib/policies";
-import { isHr } from "@/lib/scope";
 import { Badge, Card, EmptyState, PageHeader, buttonClass, inputClass } from "@/components/ui";
 import { ArchivePolicyButton, PublishPolicyForm, RestorePolicyButton } from "./PolicyForms";
 

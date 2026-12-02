@@ -6,8 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
-import { ROLES } from "@/lib/roles";
-import { canViewEmployee, isHr } from "@/lib/scope";
+import { canViewEmployee } from "@/lib/scope";
 
 // Who may tick an item: HR any item; the employee their own "Employee" items; a manager the "Manager" items of people below them.
 export async function toggleChecklistItem(id: string) {

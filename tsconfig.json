@@ -1,0 +1,15 @@
+{
+  "extends": "./hrms/tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./hrms/src/*"]
+    }
+  },
+  "include": [
+    "hrms/next-env.d.ts",
+    "hrms/src/**/*.ts",
+    "hrms/src/**/*.tsx",
+    "hrms/.next/types/**/*.ts"
+  ],
+  "exclude": ["node_modules", "hrms/node_modules", "backups", "worksync-kit"]
+}

@@ -5,8 +5,16 @@ import { config } from "@/lib/config";
 // Reuse one client across dev hot-reloads, but refresh if new models were generated.
 const g = globalThis as unknown as { prisma?: PrismaClient };
 
-// Invalidate stale in-memory client if schema additions (incentives, contracts) occurred during dev
-if (g.prisma && (!("incentive" in g.prisma) || !("contract" in g.prisma))) {
+// Invalidate stale in-memory client if schema additions occurred during dev
+if (
+  g.prisma &&
+  (!("incentive" in g.prisma) ||
+    !("contract" in g.prisma) ||
+    !("dtrApproval" in g.prisma) ||
+    !("disciplinaryAction" in g.prisma) ||
+    !("leaveCreditGrant" in g.prisma) ||
+    !("emergencyContactName" in ((g.prisma as unknown as { employee?: { fields?: Record<string, unknown> } }).employee?.fields ?? {})))
+) {
   g.prisma = undefined;
 }
 

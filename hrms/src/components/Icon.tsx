@@ -36,7 +36,7 @@ export const isIconName = (v: string): v is IconName => Object.hasOwn(ICONS, v);
 export const ICON_INLINE = "inline h-4 w-4 align-text-bottom";
 
 export function Icon({ name, className = "h-[1.125rem] w-[1.125rem]" }: { name: IconName; className?: string }) {
-  const Glyph = ICONS[name];
+  const Glyph = ICONS[name] ?? Circle;
   return <Glyph aria-hidden strokeWidth={1.75} className={className} />;
 }
 

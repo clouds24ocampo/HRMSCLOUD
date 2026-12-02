@@ -8,8 +8,7 @@ import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { notify, userIdOfEmployee } from "@/lib/notify";
-import { ROLES } from "@/lib/roles";
-import { canViewEmployee, isHr, visibleEmployeeIds } from "@/lib/scope";
+import { canViewEmployee, visibleEmployeeIds } from "@/lib/scope";
 import { dbDate } from "@/lib/time";
 import type { FormState } from "@/app/login/actions";
 

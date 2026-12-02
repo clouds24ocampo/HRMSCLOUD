@@ -1,5 +1,8 @@
 "use server";
 
+import { confirmSigner } from "@/lib/sign-confirm";
+import { computeExecutionSeal, LEGAL_CONSENT_VERSION } from "@/lib/legal-signature";
+
 import { can } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -10,7 +13,6 @@ import { requestEvidence } from "@/lib/device";
 import { MAX_BYTES, saveFile, safeName, sniffType } from "@/lib/documents";
 import { getMyEmployee } from "@/lib/employees";
 import { sha256 } from "@/lib/policies";
-import { isHr } from "@/lib/scope";
 import type { FormState } from "@/app/login/actions";
 
 const KINDS = ["USER_AGREEMENT", "SYSTEM_TERMS", "SYSTEM_PRIVACY", "COMPANY_PRIVACY", "COMPANY_POLICY"] as const;
@@ -87,10 +89,15 @@ export async function signPolicy(policyId: string, _: FormState, form: FormData)
     .object({
       signedName: z.string().trim().min(3, "Type your full name.").max(120),
       signature: z.string().regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/, "Draw your signature in the box.").max(700_000, "The signature is too large. Clear it and sign again."),
+      password: z.string().min(1, "Please enter your account password to authenticate signature."),
       agree: z.literal("on", { error: "Tick the box to confirm you have read and agree." }),
     })
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const signer = await confirmSigner(me.id, form); // wrong passwords are limited
+  if ("error" in signer) return { error: signer.error };
+
   const mine = await getMyEmployee(me);
   const policy = await prisma.policyDocument.findFirst({ where: { id: policyId, organizationId: me.organizationId, archivedAt: null } });
   if (!policy) return { error: "This policy was replaced by a newer version. Open the current one." };
@@ -98,13 +105,28 @@ export async function signPolicy(policyId: string, _: FormState, form: FormData)
   const bytes = new Uint8Array(Buffer.from(parsed.data.signature.split(",")[1], "base64"));
   if (sniffType(bytes)?.mime !== "image/png" || bytes.length < 200) return { error: "Draw your signature in the box." };
   const ev = await requestEvidence();
+  const signedAt = new Date().toISOString();
+  const sealHash = computeExecutionSeal({
+    documentRef: `policy:${policyId}:v${policy.version}`,
+    contentHash: policy.contentHash,
+    signerUserId: me.id,
+    signedName: parsed.data.signedName,
+    signedAt,
+  });
   const sig = await prisma.policySignature.create({
     data: {
       organizationId: me.organizationId, policyId, employeeId: mine.id, signedName: parsed.data.signedName,
       signatureKey: await saveFile(me.organizationId, bytes), contentHash: policy.contentHash, ipAddress: ev.ipAddress, userAgent: ev.userAgent,
     },
   });
-  await audit(me.id, "policy.signed", "PolicySignature", sig.id, { policyId, title: policy.title, version: policy.version, contentHash: policy.contentHash }, me.organizationId);
+  await audit(
+    me.id,
+    "policy.signed",
+    "PolicySignature",
+    sig.id,
+    { policyId, title: policy.title, version: policy.version, contentHash: policy.contentHash, legalConsentVersion: LEGAL_CONSENT_VERSION, sealHash },
+    me.organizationId
+  );
   done();
-  return { ok: "Signed. A copy of your signature is kept with this version of the policy." };
+  return { ok: "Signed with R.A. 8792 legal consent and password authentication. A verified copy is kept with this version of the policy." };
 }

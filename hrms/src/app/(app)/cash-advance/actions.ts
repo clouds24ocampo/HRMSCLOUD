@@ -11,7 +11,6 @@ import { getMyEmployee } from "@/lib/employees";
 import { formatMoney, parsePesos } from "@/lib/money";
 import { notify, userIdOfEmployee } from "@/lib/notify";
 import { ROLES } from "@/lib/roles";
-import { isHr } from "@/lib/scope";
 import { getOrgSettings } from "@/lib/settings";
 import { dayKey, dbDate } from "@/lib/time";
 import type { FormState } from "@/app/login/actions";

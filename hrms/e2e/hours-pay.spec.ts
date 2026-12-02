@@ -124,8 +124,8 @@ test("HR Home shows government contributions, optional to deduct; the head sees 
   await expect(row).toContainText("₱200.00"); // Pag-IBIG, capped
   await expect(page.getByRole("button", { name: "Time In" })).toHaveCount(0); // the clock lives on the DTR now
 
-  await page.goto("/organization");
-  await page.getByRole("link", { name: /Hector Hours/ }).click();
+  await page.goto("/organization?tab=chart"); // the reporting tree is its own tab
+  await page.getByRole("link", { name: /Hector Hours/ }).first().click();
   await expect(page.getByRole("link", { name: "Ella Hours" }).first()).toBeVisible();
 
   // Every tab on an employee's profile opens that employee's records, not the admin's own.
@@ -139,11 +139,12 @@ test("HR Home shows government contributions, optional to deduct; the head sees 
   await expect(page.getByRole("heading", { name: "Payslips of Ella Hours" })).toBeVisible();
 });
 
-test("employee: no Documents page (HR keeps the 201 file), daily report, own records", async ({ page }) => {
+test("employee: Documents shows only their own records; daily report", async ({ page }) => {
   await signIn(page, "emp");
-  await expect(page.getByText("Your 201 file is incomplete.")).toHaveCount(0); // the reminder links to a page employees cannot open
-  await page.goto("/documents");
-  await expect(page).toHaveURL(/denied=1/);
+  // Employees have the Documents page. Naming someone else in the address changes nothing: only their own 201 file is shown.
+  await page.goto(`/documents?tab=files&employee=${ids.head}`);
+  await expect(page).toHaveURL(/\/documents/);
+  await expect(page.locator("main")).not.toContainText("Hector");
 
   await page.goto("/daily-report");
   await page.getByLabel("What I worked on today").fill("Closed the month-end payroll checks.");
@@ -163,7 +164,7 @@ test("policies: the employee reads and e-signs the user agreement; HR sees who s
   // Signs in with the username instead of the email.
   page.on("pageerror", (e) => problems.push(e.message));
   await page.goto("/login");
-  await page.getByLabel("Email or username").fill(`ella-${stamp}`);
+  await page.getByLabel("Email, username, or Employee ID").fill(`ella-${stamp}`);
   await page.getByLabel("Password").fill(pw);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -178,9 +179,10 @@ test("policies: the employee reads and e-signs the user agreement; HR sees who s
   await page.mouse.down();
   for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + 30 + i * 20, box.y + 60 + (i % 2 ? 25 : -15));
   await page.mouse.up();
-  await page.getByLabel(/I have read this document/).check();
-  await page.getByRole("button", { name: "Sign", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Your signature" })).toBeVisible();
+  await page.locator("input[name=agree]").check(); // the legal consent box (its wording is set by the legal e-signature module)
+  await page.getByLabel("Account Password").fill(pw); // signing is confirmed with the account password
+  await page.getByRole("button", { name: "Confirm & Sign Document" }).click();
+  await expect(page.getByRole("heading", { name: "Official Dual-Party Execution & Sign-off" })).toBeVisible();
   const sig = await db.policySignature.findFirstOrThrow({ where: { employeeId: ids.emp }, include: { policy: true } });
   expect(sig.contentHash).toBe(sig.policy.contentHash);
 
@@ -208,7 +210,8 @@ test("digital ID is closed to employees, chat between colleagues, and a head pos
   await page.getByRole("button", { name: "Sign out" }).click();
   await signIn(page, "hr");
   await expect(page.getByRole("link", { name: "Chat, 1 unread" })).toBeVisible();
-  await page.goto("/organization");
+  await page.goto("/organization?tab=positions");
+  await page.getByRole("button", { name: "＋ Add Position" }).click();
   await page.getByLabel("Position title").fill("Ops Assistant Head");
   await page.locator("#level").selectOption("ASSISTANT_HEAD");
   await expect(page.getByLabel("Assistant head of which department?")).toBeVisible();
@@ -334,7 +337,7 @@ test("payslip: every deduction listed (government marked not deducted), HR recor
   const hr = await browser.newPage();
   await signIn(hr, "hr");
   await hr.goto(`/payslips/${slip.id}`);
-  await expect(hr.getByText("Government contributions and tax")).toBeVisible();
+  await expect(hr.getByText("Government Mandated Contributions & Tax")).toBeVisible();
   await expect(hr.getByText("Not deducted").first()).toBeVisible();
   await expect(hr.getByText("Net pay to receive")).toBeVisible();
   await hr.getByLabel("Amount actually paid (pesos)").fill("838.66");

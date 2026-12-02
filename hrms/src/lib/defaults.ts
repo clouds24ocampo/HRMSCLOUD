@@ -3,9 +3,50 @@ import type { IconName } from "@/components/Icon";
 // The time-stamp engine is identical for all organizations; only these values differ.
 
 export const DEFAULT_LEAVE_TYPES = [
-  { name: "Vacation leave", annualDays: 15, paid: true },
-  { name: "Sick leave", annualDays: 10, paid: true },
-  { name: "Emergency leave", annualDays: 3, paid: true },
+  {
+    name: "Service incentive leave",
+    code: "SIL",
+    annualDays: 5,
+    paid: true,
+    minMonthsTenure: 12,
+    requiresRegular: false,
+    creditMode: "AUTOMATIC",
+    legalBasis: "Labor Code Art. 95 (Mandatory 5 days after 1 year of continuous service)",
+    documentReq: "1 year of completed service",
+  },
+  {
+    name: "Vacation leave",
+    code: "VL",
+    annualDays: 15,
+    paid: true,
+    minMonthsTenure: 6,
+    requiresRegular: true,
+    creditMode: "AUTOMATIC",
+    legalBasis: "Company CBA / Policy (Starts at 0 until Regularization)",
+    documentReq: "Regular Employment Certificate",
+  },
+  {
+    name: "Sick leave",
+    code: "SL",
+    annualDays: 10,
+    paid: true,
+    minMonthsTenure: 6,
+    requiresRegular: true,
+    creditMode: "AUTOMATIC",
+    legalBasis: "Company CBA / Policy (Starts at 0 until Regularization)",
+    documentReq: "Medical Certificate for absences > 1 day",
+  },
+  {
+    name: "Emergency leave",
+    code: "EMERGENCY",
+    annualDays: 3,
+    paid: true,
+    minMonthsTenure: 0,
+    requiresRegular: true,
+    creditMode: "FOR_APPROVAL",
+    legalBasis: "Company Calamity & Family Emergency Policy",
+    documentReq: "Proof of emergency or disaster declaration",
+  },
 ];
 
 type Shift = { name: string; startTime: string; endTime: string; breakMinutes: number };

@@ -5,6 +5,8 @@ import type { FormState } from "@/app/login/actions";
 import { useKeptForm } from "@/components/useKeptForm";
 import { Alert, Field, SubmitButton } from "@/components/Fields";
 import { inputClass } from "@/components/ui";
+import { LegalConsentDisclosure } from "@/components/DualPartySignoff";
+import { LEGAL_ESIGN_CONSENT_TEXT, LEGAL_ESIGN_CONSENT_VERSION } from "@/lib/legal-signature-constants";
 import { archivePolicy, publishPolicy, restorePolicy, signPolicy } from "./actions";
 
 export function PublishPolicyForm({ kinds }: { kinds: { value: string; label: string }[] }) {
@@ -61,12 +63,23 @@ export function RestorePolicyButton({ id }: { id: string }) {
   );
 }
 
-// A drawn signature: mouse, pen or finger. Sent as a PNG with the typed name.
-export function SignPolicyForm({ policyId, defaultName, action = signPolicy }: { policyId: string; defaultName: string; action?: (policyId: string, prev: FormState, form: FormData) => Promise<FormState> }) {
+// A drawn signature: mouse, pen or finger. Sent as a PNG with the typed name and password authentication.
+// Matches the user's exact specification in media_1795433384490_e7317523.png
+export function SignPolicyForm({
+  policyId,
+  defaultName,
+  action = signPolicy,
+}: {
+  policyId: string;
+  defaultName: string;
+  action?: (policyId: string, prev: FormState, form: FormData) => Promise<FormState>;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [drawn, setDrawn] = useState(false);
   const [sig, setSig] = useState("");
+  const [fullName, setFullName] = useState(defaultName);
+  const [agreed, setAgreed] = useState(false);
   const f = useKeptForm(action.bind(null, policyId));
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -80,7 +93,7 @@ export function SignPolicyForm({ policyId, defaultName, action = signPolicy }: {
     canvas.current!.setPointerCapture(e.pointerId);
     drawing.current = true;
     const p = point(e);
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#0f172a";
@@ -98,7 +111,9 @@ export function SignPolicyForm({ policyId, defaultName, action = signPolicy }: {
   const up = () => {
     if (!drawing.current) return;
     drawing.current = false;
-    setSig(canvas.current!.toDataURL("image/png"));
+    if (canvas.current) {
+      setSig(canvas.current.toDataURL("image/png"));
+    }
   };
   const clear = () => {
     const c = canvas.current!;
@@ -108,28 +123,95 @@ export function SignPolicyForm({ policyId, defaultName, action = signPolicy }: {
   };
 
   return (
-    <form {...f.formProps} className="space-y-3">
-      <Field label="Your full name" id="signedName" required minLength={3} maxLength={120} defaultValue={defaultName} />
+    <form {...f.formProps} className="space-y-4">
+      <div>
+        <label htmlFor="policy-signedName" className="block text-sm font-medium text-ink">
+          Your full name
+        </label>
+        <input
+          id="policy-signedName"
+          name="signedName"
+          type="text"
+          required
+          minLength={3}
+          maxLength={120}
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+          className="mt-1 w-full rounded-xl border border-line bg-bg px-3.5 py-2.5 text-sm text-ink shadow-xs focus:border-brand focus:outline-none"
+        />
+      </div>
+
       <div>
         <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">Sign here</span>
-          <button type="button" onClick={clear} className="text-sm text-muted hover:text-ink">Clear</button>
+          <span className="text-sm font-medium text-ink">Sign here</span>
+          <button type="button" onClick={clear} className="text-sm text-muted hover:text-ink transition">
+            Clear
+          </button>
         </div>
-        <canvas
-          ref={canvas} width={600} height={200} aria-label="Signature box: draw your signature with a finger, pen or mouse" role="img"
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up}
-          className="mt-1 h-40 w-full touch-none rounded-xl border-2 border-dashed border-line bg-white"
-        />
+        <div className="mt-1 overflow-hidden rounded-xl border-2 border-dashed border-line bg-white">
+          <canvas
+            ref={canvas}
+            width={600}
+            height={180}
+            aria-label="Signature box: draw your signature with a finger, pen or mouse"
+            role="img"
+            onPointerDown={down}
+            onPointerMove={move}
+            onPointerUp={up}
+            onPointerLeave={up}
+            className="h-36 w-full touch-none cursor-crosshair bg-white"
+          />
+        </div>
         <input type="hidden" name="signature" value={sig} />
       </div>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="agree" required className="mt-0.5 h-4 w-4 accent-brand" />
-        I have read this document in full, and I agree to it. I understand this electronic signature is as binding as my handwritten one.
+
+      <div className="space-y-1">
+        <label htmlFor="auth-password" className="block text-sm font-medium text-ink">
+          Account Password
+        </label>
+        <input
+          id="auth-password"
+          type="password"
+          name="password"
+          required
+          autoComplete="current-password"
+          placeholder="Enter your account login password to verify identity"
+          className="w-full rounded-xl border border-line bg-bg px-3.5 py-2.5 text-sm text-ink shadow-xs focus:border-brand focus:outline-none"
+        />
+        <p className="text-[11px] text-muted">
+          Your account password verifies your identity and guarantees that this document is executed with your knowledge.
+        </p>
+      </div>
+
+      <LegalConsentDisclosure />
+
+      <label className="flex items-start gap-2.5 text-xs text-ink/90 cursor-pointer pt-1">
+        <input
+          type="checkbox"
+          name="agree"
+          required
+          checked={agreed}
+          onChange={(e) => setAgreed(e.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded accent-[#8275f5]"
+        />
+        <span className="leading-relaxed">{LEGAL_ESIGN_CONSENT_TEXT}</span>
       </label>
+      <input type="hidden" name="legalConsent" value={agreed ? "on" : ""} />
+      <input type="hidden" name="consentVersion" value={LEGAL_ESIGN_CONSENT_VERSION} />
+
       {f.state?.error && <Alert kind="error">{f.state.error}</Alert>}
       {f.state?.ok && <Alert kind="success">{f.state.ok}</Alert>}
-      <button type="submit" disabled={f.pending || !drawn} className="w-full rounded-lg bg-brand px-4 py-2.5 font-semibold text-brand-ink shadow-md shadow-brand/30 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60">
-        {f.pending ? "Signing…" : drawn ? "Sign" : "Draw your signature to sign"}
+
+      <button
+        type="submit"
+        disabled={f.pending || !drawn || !agreed}
+        className="w-full rounded-xl bg-[#8275f5] hover:bg-[#7264e8] active:scale-[0.99] py-3 px-4 font-semibold text-sm text-white shadow-xs transition disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {f.pending
+          ? "Signing…"
+          : !drawn
+          ? "Draw your signature to sign"
+          : "Confirm & Sign Document"}
       </button>
     </form>
   );

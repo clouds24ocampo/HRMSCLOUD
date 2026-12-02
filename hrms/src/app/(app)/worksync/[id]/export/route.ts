@@ -3,8 +3,6 @@ import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { csv, csvResponse } from "@/lib/csv";
 import { getMyEmployee } from "@/lib/employees";
-import { ROLES } from "@/lib/roles";
-import { isHr } from "@/lib/scope";
 import { getOrgSettings } from "@/lib/settings";
 import { dayKey, formatTime } from "@/lib/time";
 import { loadProject, loadReportData, nameMap } from "@/lib/worksync-data";

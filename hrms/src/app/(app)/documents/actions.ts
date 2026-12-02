@@ -9,7 +9,6 @@ import { requireUser } from "@/lib/auth";
 import { DOC_CATEGORIES, MAX_BYTES, safeName, saveFile, sniffType } from "@/lib/documents";
 import { getMyEmployee } from "@/lib/employees";
 import { notify, userIdOfEmployee } from "@/lib/notify";
-import { isHr } from "@/lib/scope";
 import { dbDate } from "@/lib/time";
 import { FILE_201_CATEGORY, isFile201Title } from "@/lib/file201";
 import type { FormState } from "@/app/login/actions";

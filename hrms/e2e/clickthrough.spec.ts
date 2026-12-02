@@ -121,14 +121,16 @@ test("register, then every button inside the app", async ({ page }) => {
 
   await expect(page.getByLabel("Role")).toBeVisible();
   const roles = await page.getByLabel("Role").locator("option").allTextContents();
-  expect(roles).toEqual(["Choose a role", "Employee", "HR Admin", "Manager", "Sub Contractor", "Super Admin"]);
+  // The corporate roles list grows; these must always be offered, and the applicant role never.
+  expect(roles).toEqual(expect.arrayContaining(["Choose a role", "Employee (Regular)", "HR Admin", "Manager", "Sub Contractor", "Super Admin"]));
+  expect(roles).not.toContain("Applicant");
   await page.getByRole("button", { name: "Add user" }).click(); // empty: browser validation
   await expect(page.getByRole("status")).toHaveCount(0);
 
   const fill = async (email: string) => {
     await page.getByLabel("Full name").fill("Added Person");
     await page.getByLabel("Email").fill(email);
-    await page.locator("aside").getByLabel("Role").selectOption({ label: "Employee" });
+    await page.locator("aside").getByLabel("Role").selectOption({ label: "Employee (Regular)" });
     await page.locator("aside").getByLabel("Temporary password").fill(pw);
     await page.getByRole("button", { name: "Add user" }).click();
   };

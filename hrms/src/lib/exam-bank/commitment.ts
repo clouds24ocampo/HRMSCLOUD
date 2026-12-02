@@ -10,7 +10,7 @@ import type { PsychQ } from "./psych";
 // (asking HR or a manager about pay, or raising a concern through the proper channel, is always allowed).
 export const COMMITMENT_TITLE = "Corporate Commitment Exam";
 export const COMMITMENT_INSTRUCTIONS =
-  "This exam is about you. Many situations are personal and hard: your own feelings and interests pull one way, the corporation's interest pulls another. There is no trick and no one is watching. Choose what you would honestly do, not what sounds best. Your answers are your commitment and oath to the corporation.";
+  "CRITICAL NOTICE: Your responses in this questionnaire are NOT merely an exam score—they constitute your permanent, recorded Commitment and Covenant to the Corporation. Every answer you choose establishes how you pledge to act when faced with real-world ethical dilemmas, personal temptation, unfairness, confidentiality risks, and crisis pressure. The corporation permanently preserves and reviews these answers in your employee record as your binding operational commitments. Choose what you decisively and truthfully pledge to execute.";
 
 export const COMMITMENT: PsychQ[] = [
   // Loyalty under temptation

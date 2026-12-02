@@ -96,13 +96,17 @@ test("itemized access: company role, suggestion, extras, removals, entry-level r
   await expect(again).toHaveURL(/denied=1/);
   await again.goto("/handbook"); // taken away for this account only
   await expect(again).toHaveURL(/denied=1/);
+  await again.goto("/documents?tab=handbook"); // and the same through the Documents tabs
+  await expect(again.getByRole("heading", { name: "Documents Command Center" })).toBeVisible();
+  await expect(again.getByRole("link", { name: /Company Handbook/ })).toHaveCount(0);
 
   // Entry-level: manager-level access cannot be ticked and a manager role is refused.
   const plain = await (await browser.newContext()).newPage(); // a plain employee reads the handbook with no extra setup
   await signIn(plain, "entry");
   await plain.goto("/handbook");
   await expect(plain).toHaveURL(/\/handbook/);
-  await expect(plain.getByRole("link", { name: "Company Handbook" }).first()).toBeVisible();
+  await plain.goto("/documents"); // the handbook also lives in the Documents tabs
+  await expect(plain.getByRole("link", { name: /Company Handbook/ })).toBeVisible();
   await page.goto(`/admin/users/${ids.entry}/access`);
   await expect(page.getByText("entry-level position").first()).toBeVisible();
   await expect(row(page, "Reports and exports").getByRole("checkbox")).toBeDisabled();

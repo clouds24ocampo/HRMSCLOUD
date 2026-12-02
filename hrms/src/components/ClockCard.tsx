@@ -167,13 +167,14 @@ export function ClockCard({ state, pause, types, requirePassword, timezone, last
       : ["bg-line/60 text-muted", "Not timed in"];
 
   return (
-    <section aria-label="Time clock" className="rounded-3xl border border-line bg-surface p-6 text-ink shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium text-muted">{date}</p>
-        <span className={`rounded-full px-3 py-1 text-xs font-semibold tabular-nums ${chip[0]}`}>{chip[1]}</span>
-      </div>
-      <p className="mt-2 text-5xl font-bold tracking-tight tabular-nums text-ink" aria-live="off">{time}</p>
-      {lastText && <p className="mt-1 text-sm text-muted">{lastText}</p>}
+    <section aria-label="Time clock" className="space-y-4">
+      <div className="rounded-3xl border border-line bg-surface p-6 text-ink shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium text-muted">{date}</p>
+          <span className={`rounded-full px-3 py-1 text-xs font-semibold tabular-nums ${chip[0]}`}>{chip[1]}</span>
+        </div>
+        <p className="mt-2 text-5xl font-bold tracking-tight tabular-nums text-ink" aria-live="off">{time}</p>
+        {lastText && <p className="mt-1 text-sm text-muted">{lastText}</p>}
 
       <Step n={1} title="Where are you working?" hint={types.some((t) => t.defaultContext) ? "On Trip is always counted as field work / client site." : undefined}>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Where are you working">
@@ -359,6 +360,7 @@ export function ClockCard({ state, pause, types, requirePassword, timezone, last
         {step === "idle" && result?.error && <Alert kind="error">{result.error}</Alert>}
       </div>
       <p className="mt-2 text-xs text-muted">Your location, device and network address are saved only when you press an action. Your supervisor chain and HR can see them.</p>
+      </div>
     </section>
   );
 }

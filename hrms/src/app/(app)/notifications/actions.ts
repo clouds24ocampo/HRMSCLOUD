@@ -1,5 +1,6 @@
 "use server";
 
+import { sanitizeRedirectPath } from "@/lib/security-guard";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -27,5 +28,5 @@ export async function openNotification(id: string) {
     await prisma.notification.updateMany({ where: { id, userId: me.id, readAt: null }, data: { readAt: new Date() } });
     revalidatePath("/", "layout");
   }
-  redirect(n.href && /^\/(?!\/)/.test(n.href) ? n.href : "/notifications");
+  redirect(sanitizeRedirectPath(n.href, "/notifications"));
 }

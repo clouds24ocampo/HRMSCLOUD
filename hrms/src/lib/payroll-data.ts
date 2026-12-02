@@ -57,7 +57,7 @@ export async function calculatePeriod(me: Actor, periodId: string, opts: { auto?
   };
   const yearStart = `${payYear}-01-01`;
 
-  const [employees, contributions, brackets, comps, adjustments, advances, leave, overtime, assigned, profiles, wageOrders, holidays, ytdSlips, previous, unfinalized, acceptedIncentives] = await Promise.all([
+  const [employees, contributions, brackets, comps, adjustments, advances, leave, overtime, assigned, profiles, wageOrders, holidays, ytdSlips, previous, unfinalized, acceptedIncentives, cutoffApprovals] = await Promise.all([
     prisma.employee.findMany({
       where: { organizationId: orgId, status: { not: "SEPARATED" }, hireDate: { lte: period.endDate } },
       select: { id: true, employeeNo: true, firstName: true, lastName: true, hireDate: true },
@@ -96,7 +96,18 @@ export async function calculatePeriod(me: Actor, periodId: string, opts: { auto?
       where: { organizationId: orgId, status: "ACCEPTED", payslipId: null, acceptedAt: { lte: period.endDate } },
       select: { id: true, employeeId: true, title: true, amountCents: true },
     }),
+    prisma.dtrApproval.findMany({
+      where: { organizationId: orgId, dayKey: { gte: from, lte: to } },
+      select: { employeeId: true, dayKey: true, status: true },
+    }),
   ]);
+
+  const approvalsByEmp = new Map<string, Array<{ employeeId: string; dayKey: string; status: string }>>();
+  for (const a of cutoffApprovals) {
+    const list = approvalsByEmp.get(a.employeeId) ?? [];
+    list.push(a);
+    approvalsByEmp.set(a.employeeId, list);
+  }
 
   const premium = isPh ? params("PREMIUMS", "PREMIUM_PAY") : null;
   const incentive = isPh && period.incentiveCode ? params(period.incentiveCode, "INCENTIVE", "GOVERNMENT") : null;
@@ -150,6 +161,23 @@ export async function calculatePeriod(me: Actor, periodId: string, opts: { auto?
     attendance = sessionsInfo
       ? buildAttendance(sessionsInfo.rows, paidLeave, unpaidLeave, ot, settings.hoursPerDay * 60)
       : { scheduledDays: 0, presentDays: 0, incompleteDays: 0, absentDays: 0, paidLeaveDays: 0, unpaidLeaveDays: 0, lateMinutes: 0, undertimeMinutes: 0, workedMinutes: 0, approvedOvertimeMinutes: 0 };
+
+    const empApprovals = approvalsByEmp.get(e.id) ?? [];
+    if (attendance.workedMinutes > 0) {
+      const pendingSup = empApprovals.filter((a) => a.status === "PENDING_SUPERVISOR").length;
+      const pendingUp = empApprovals.filter((a) => a.status === "APPROVED_BY_SUPERVISOR").length;
+      const rejected = empApprovals.filter((a) => a.status === "REJECTED").length;
+
+      if (pendingSup > 0 || empApprovals.length < attendance.presentDays) {
+        extraWarnings.push("DTR pending direct supervisor Tier-1 review/approval.");
+      }
+      if (pendingUp > 0) {
+        extraWarnings.push("DTR approved by line supervisor, awaiting higher upline Tier-2 endorsement.");
+      }
+      if (rejected > 0) {
+        extraWarnings.push("DTR contains rejected days that require attendance corrections.");
+      }
+    }
 
     if (isPh) {
       const profile = [...profiles].filter((p) => p.employeeId === e.id).pop();
@@ -251,13 +279,48 @@ export async function calculatePeriod(me: Actor, periodId: string, opts: { auto?
     const result = computePayslip(input);
     const warnings = [...extraWarnings, ...result.warnings];
     const t = result.tax;
+    const dailyBreakdown = sessionsInfo
+      ? sessionsInfo.rows.map((r) => {
+          let dayPayCents = 0;
+          if (r.status === "PRESENT" || (r.status === "LEAVE" && paidLeave.has(r.day))) {
+            if (input.payType === "DAILY") {
+              dayPayCents = Math.round(comp?.rateCents ?? 0);
+            } else if (input.payType === "HOURLY") {
+              dayPayCents = Math.round(((comp?.rateCents ?? 0) * r.workedMinutes) / 60);
+            } else {
+              const dRate = factors.daysPerYear
+                ? ((comp?.rateCents ?? 0) * 12) / factors.daysPerYear
+                : (comp?.rateCents ?? 0) / factors.workDaysPerMonth;
+              if (factors.payByLoggedHours) {
+                dayPayCents = Math.round(
+                  (dRate * Math.min(r.workedMinutes, factors.hoursPerDay * 60)) / (factors.hoursPerDay * 60)
+                );
+              } else {
+                dayPayCents = Math.round(dRate);
+              }
+            }
+          }
+          return {
+            day: r.day,
+            status: r.status,
+            firstIn: r.firstIn ? r.firstIn.toISOString() : null,
+            lastOut: r.lastOut ? r.lastOut.toISOString() : null,
+            workedMinutes: r.workedMinutes,
+            lateMinutes: r.lateMinutes,
+            undertimeMinutes: r.undertimeMinutes,
+            overtimeMinutes: r.overtimeMinutes,
+            breakMinutes: r.breakMinutes,
+            dayPayCents,
+          };
+        })
+      : [];
     slips.push({
       data: {
         organizationId: orgId, periodId, employeeId: e.id, employeeNo: e.employeeNo, employeeName: name,
         grossCents: result.grossCents, deductionsCents: result.deductionsCents, netCents: result.netCents, employerCostCents: result.employerCostCents,
         taxableCents: t?.taxableCents ?? 0, taxWithheldCents: t?.taxWithheldCents ?? 0, nonTaxableCents: t?.nonTaxableCents ?? 0, mweExemptCents: t?.mweExemptCents ?? 0,
         mandatoryEeCents: t?.mandatoryEeCents ?? 0, benefitsExemptCents: t?.benefitsExemptCents ?? 0, benefitsTaxableCents: t?.benefitsTaxableCents ?? 0, basicEarnedCents: t?.basicEarnedCents ?? 0,
-        inputs: { ...input, warnings, days: days.length, tax: t, cashAdvances: cashDue, incentiveIds: empIncentives.map((i) => i.id), statutoryDeducted: deduct, govNotDeducted } as unknown as Prisma.InputJsonValue,
+        inputs: { ...input, warnings, days: days.length, tax: t, cashAdvances: cashDue, incentiveIds: empIncentives.map((i) => i.id), statutoryDeducted: deduct, govNotDeducted, dailyBreakdown } as unknown as Prisma.InputJsonValue,
       },
       lines: result.lines.map((l, i) => ({ kind: l.kind, code: l.code, label: l.label, amountCents: l.amountCents, detail: l.detail ?? null, sortOrder: i })),
     });

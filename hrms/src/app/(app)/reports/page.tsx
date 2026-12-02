@@ -13,8 +13,7 @@ import { addDays, dayKey, daysBetween, dbDate, formatDay, formatDuration, format
 import { Badge, Card, EmptyState, PageHeader, Stat, buttonClass, ghostClass, inputClass } from "@/components/ui";
 import { STATUS_LABEL } from "@/lib/labels";
 import { REQUIRED_201, missing201, FILE_201_CATEGORY } from "@/lib/file201";
-import { isHr } from "@/lib/scope";
-import { ROLES } from "@/lib/roles";
+import { getDisciplinaryStage } from "@/lib/disciplinary";
 import { cardFacts, FACTS_INCLUDE, loadReportData, nameMap, projectScope } from "@/lib/worksync-data";
 import { burnUp, cycleTime, dailySeries, personReport, rangeOf } from "@/lib/worksync-report";
 import { KIND_LABEL, summarize } from "@/lib/worksync";
@@ -174,7 +173,21 @@ async function AttendanceReport({
   const leaveByType = new Map<string, number>();
   for (const l of leave) leaveByType.set(l.leaveType.name, (leaveByType.get(l.leaveType.name) ?? 0) + l.days);
   const pay = periods.flatMap((p) => p.payslips).reduce((a, s) => ({ gross: a.gross + s.grossCents, net: a.net + s.netCents, ded: a.ded + s.deductionsCents, er: a.er + s.employerCostCents }), { gross: 0, net: 0, ded: 0, er: 0 });
-  const tot = attendance.reduce((a, r) => ({ sched: a.sched + r.scheduled, present: a.present + r.present, absent: a.absent + r.absent, late: a.late + r.lateCount, lateMin: a.lateMin + r.lateMinutes, ot: a.ot + r.overtimeMinutes }), { sched: 0, present: 0, absent: 0, late: 0, lateMin: 0, ot: 0 });
+  const tot = attendance.reduce(
+    (a, r) => ({
+      sched: a.sched + r.scheduled,
+      present: a.present + r.present,
+      absent: a.absent + r.absent,
+      late: a.late + r.lateCount,
+      lateMin: a.lateMin + r.lateMinutes,
+      undertime: a.undertime + r.undertimeCount,
+      undertimeMin: a.undertimeMin + r.undertimeMinutes,
+      systemTimeout: a.systemTimeout + r.systemTimeoutCount,
+      noTimeIn: a.noTimeIn + r.noTimeInCount,
+      ot: a.ot + r.overtimeMinutes,
+    }),
+    { sched: 0, present: 0, absent: 0, late: 0, lateMin: 0, undertime: 0, undertimeMin: 0, systemTimeout: 0, noTimeIn: 0, ot: 0 }
+  );
   const prodTotals = attendance.reduce(
     (a, r) => ({
       productiveSec: a.productiveSec + r.productiveSeconds,
@@ -186,6 +199,22 @@ async function AttendanceReport({
   const activeSec = prodTotals.productiveSec + prodTotals.issueSec;
   const overallProdRate = activeSec > 0 ? Math.round((prodTotals.productiveSec / activeSec) * 1000) / 10 : (prodTotals.productiveSec > 0 ? 100 : 0);
   const q = new URLSearchParams({ from, to }).toString();
+
+  // Habitual Delinquent Rankings
+  const alwaysLate = [...attendance]
+    .filter((r) => r.lateCount > 0)
+    .sort((a, b) => b.lateCount - a.lateCount || b.lateMinutes - a.lateMinutes)
+    .slice(0, 5);
+
+  const alwaysUndertime = [...attendance]
+    .filter((r) => r.undertimeCount > 0)
+    .sort((a, b) => b.undertimeCount - a.undertimeCount || b.undertimeMinutes - a.undertimeMinutes)
+    .slice(0, 5);
+
+  const alwaysSystemTimeout = [...attendance]
+    .filter((r) => r.systemTimeoutCount > 0)
+    .sort((a, b) => b.systemTimeoutCount - a.systemTimeoutCount)
+    .slice(0, 5);
 
   return (
     <div className="space-y-6">
@@ -216,20 +245,173 @@ async function AttendanceReport({
       </section>
 
       {/* Attendance & DTR Details */}
-      <section aria-label="Attendance" className="space-y-3">
+      <section aria-label="Attendance" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Attendance & Productivity (DTR)</h2>
+          <div>
+            <h2 className="text-lg font-semibold">Attendance & Productivity (DTR)</h2>
+            <p className="text-xs text-muted">Aggregated attendance and working hours strictly based on authoritative clock records.</p>
+          </div>
           <a href={`/reports/attendance/export?${q}`} className={ghostClass}>Download CSV</a>
         </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Attendance rate" value={`${pct(tot.present, tot.sched)}%`} hint={`${tot.present} of ${tot.sched} scheduled days`} tone="success" />
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+          <Stat label="Attendance rate" value={`${pct(tot.present, tot.sched)}%`} hint={`${tot.present} of ${tot.sched} days`} tone="success" />
           <Stat label="Absence rate" value={`${pct(tot.absent, tot.sched)}%`} hint={`${tot.absent} days`} tone={tot.absent ? "danger" : "success"} />
           <Stat label="Late incidents" value={tot.late} hint={formatDuration(tot.lateMin)} tone={tot.late ? "warning" : "success"} />
+          <Stat label="Undertime incidents" value={tot.undertime} hint={formatDuration(tot.undertimeMin)} tone={tot.undertime ? "warning" : "success"} />
+          <Stat label="System auto-outs" value={tot.systemTimeout} hint={`${tot.systemTimeout} missing logs`} tone={tot.systemTimeout ? "danger" : "neutral"} />
           <Stat label="Overtime candidate" value={formatDuration(tot.ot)} />
         </div>
+
+        {/* Habitual Attendance Behaviors & Disciplinary Action Leaderboards */}
+        <div className="space-y-3 rounded-2xl border border-line bg-surface/50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold uppercase tracking-wider text-muted">Attendance Infraction Leaderboards & Disciplinary Status</h3>
+              <p className="text-xs text-muted">
+                Tracking habitual lates, early leaves (undertime), and missing punch-outs (system timeouts) with Labor Code-aligned progressive disciplinary stages.
+              </p>
+            </div>
+            <Link
+              href="/payroll"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold hover:border-brand hover:text-brand"
+            >
+              <span>⚖️ Deduct Penalties in Payroll</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            {/* 1. Always Late */}
+            <div className="rounded-xl border border-line bg-surface p-3.5">
+              <div className="flex items-center justify-between">
+                <h4 className="font-semibold text-rose-600 flex items-center gap-1.5 text-sm">
+                  <span>🚨</span> Always Late (Top Delinquents)
+                </h4>
+                <span className="text-xs font-semibold text-muted">{alwaysLate.length} flagged</span>
+              </div>
+              <p className="mt-1 text-[11px] text-muted">
+                Clocked in past scheduled start time and grace period.
+              </p>
+              <div className="mt-3 divide-y divide-line">
+                {alwaysLate.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-muted">✨ No late incidents in this period.</p>
+                ) : (
+                  alwaysLate.map((r, idx) => {
+                    const totalInfractions = r.lateCount + r.undertimeCount + r.systemTimeoutCount + r.noTimeInCount;
+                    const stage = getDisciplinaryStage(totalInfractions);
+                    return (
+                      <div key={r.employeeId} className="flex items-center justify-between py-2 text-xs">
+                        <div className="min-w-0 pr-2">
+                          <div className="flex items-center gap-1.5 font-medium">
+                            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-rose-500/10 text-[10px] font-bold text-rose-600">
+                              {idx + 1}
+                            </span>
+                            <Link href={`/dtr?employee=${r.employeeId}&from=${from}&to=${to}`} className="truncate hover:text-brand">
+                              {r.name}
+                            </Link>
+                          </div>
+                          <span className="block text-[11px] text-muted truncate">{r.department}</span>
+                        </div>
+                        <div className="text-right shrink-0 space-y-0.5">
+                          <span className="block font-bold text-rose-600">{r.lateCount}× ({formatDuration(r.lateMinutes)})</span>
+                          <Badge tone={stage.tone}>{stage.label}</Badge>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* 2. Always Undertime */}
+            <div className="rounded-xl border border-line bg-surface p-3.5">
+              <div className="flex items-center justify-between">
+                <h4 className="font-semibold text-amber-600 flex items-center gap-1.5 text-sm">
+                  <span>⏳</span> Always Undertime
+                </h4>
+                <span className="text-xs font-semibold text-muted">{alwaysUndertime.length} flagged</span>
+              </div>
+              <p className="mt-1 text-[11px] text-muted">
+                Left early: clocked out voluntarily before shift scheduled end.
+              </p>
+              <div className="mt-3 divide-y divide-line">
+                {alwaysUndertime.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-muted">✨ No undertime incidents in this period.</p>
+                ) : (
+                  alwaysUndertime.map((r, idx) => {
+                    const totalInfractions = r.lateCount + r.undertimeCount + r.systemTimeoutCount + r.noTimeInCount;
+                    const stage = getDisciplinaryStage(totalInfractions);
+                    return (
+                      <div key={r.employeeId} className="flex items-center justify-between py-2 text-xs">
+                        <div className="min-w-0 pr-2">
+                          <div className="flex items-center gap-1.5 font-medium">
+                            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500/10 text-[10px] font-bold text-amber-600">
+                              {idx + 1}
+                            </span>
+                            <Link href={`/dtr?employee=${r.employeeId}&from=${from}&to=${to}`} className="truncate hover:text-brand">
+                              {r.name}
+                            </Link>
+                          </div>
+                          <span className="block text-[11px] text-muted truncate">{r.department}</span>
+                        </div>
+                        <div className="text-right shrink-0 space-y-0.5">
+                          <span className="block font-bold text-amber-600">{r.undertimeCount}× ({formatDuration(r.undertimeMinutes)})</span>
+                          <Badge tone={stage.tone}>{stage.label}</Badge>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* 3. Always System Log Out */}
+            <div className="rounded-xl border border-line bg-surface p-3.5">
+              <div className="flex items-center justify-between">
+                <h4 className="font-semibold text-purple-600 flex items-center gap-1.5 text-sm">
+                  <span>🤖</span> Always System Log Out
+                </h4>
+                <span className="text-xs font-semibold text-muted">{alwaysSystemTimeout.length} flagged</span>
+              </div>
+              <p className="mt-1 text-[11px] text-muted">
+                Failed to punch out: session was auto-timed out by system sweep.
+              </p>
+              <div className="mt-3 divide-y divide-line">
+                {alwaysSystemTimeout.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-muted">✨ No missing log outs in this period.</p>
+                ) : (
+                  alwaysSystemTimeout.map((r, idx) => {
+                    const totalInfractions = r.lateCount + r.undertimeCount + r.systemTimeoutCount + r.noTimeInCount;
+                    const stage = getDisciplinaryStage(totalInfractions);
+                    return (
+                      <div key={r.employeeId} className="flex items-center justify-between py-2 text-xs">
+                        <div className="min-w-0 pr-2">
+                          <div className="flex items-center gap-1.5 font-medium">
+                            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-purple-500/10 text-[10px] font-bold text-purple-600">
+                              {idx + 1}
+                            </span>
+                            <Link href={`/dtr?employee=${r.employeeId}&from=${from}&to=${to}`} className="truncate hover:text-brand">
+                              {r.name}
+                            </Link>
+                          </div>
+                          <span className="block text-[11px] text-muted truncate">{r.department}</span>
+                        </div>
+                        <div className="text-right shrink-0 space-y-0.5">
+                          <span className="block font-bold text-purple-600">{r.systemTimeoutCount}× auto-closed</span>
+                          <Badge tone={stage.tone}>{stage.label}</Badge>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
         {attendance.length === 0 ? <EmptyState title="No attendance data for this period" /> : (
           <Card className="overflow-x-auto p-0">
-            <table className="w-full min-w-200 text-sm">
+            <table className="w-full min-w-220 text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-muted">
                   <th className="px-4 py-3 font-medium">Employee</th>
@@ -240,30 +422,42 @@ async function AttendanceReport({
                   <th className="px-2 py-3 text-right font-medium">Productivity</th>
                   <th className="px-2 py-3 text-right font-medium">Absent</th>
                   <th className="px-2 py-3 text-right font-medium">Late</th>
+                  <th className="px-2 py-3 text-right font-medium">Undertime</th>
+                  <th className="px-2 py-3 text-right font-medium">System Out</th>
+                  <th className="px-3 py-3 text-center font-medium">Disciplinary Status</th>
                   <th className="px-4 py-3 text-right font-medium">Overtime</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {attendance.map((r) => (
-                  <tr key={r.employeeId}>
-                    <td className="px-4 py-2.5">
-                      <Link href={`/dtr?employee=${r.employeeId}&from=${from}&to=${to}`} className="font-medium hover:text-brand">{r.name}</Link>
-                      <span className="block text-xs text-muted">{r.department}</span>
-                    </td>
-                    <td className="px-2 py-2.5 text-right tabular-nums">{r.scheduled}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums">{r.present}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums font-semibold text-emerald-600">{formatDurationPrecise(r.productiveSeconds)}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums text-amber-600">{r.issueSeconds > 0 ? formatDurationPrecise(r.issueSeconds) : "—"}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums">
-                      <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-semibold ${r.productivityRate >= 95 ? "bg-emerald-500/10 text-emerald-600" : r.productivityRate >= 80 ? "bg-amber-500/10 text-amber-600" : "bg-red-500/10 text-red-600"}`}>
-                        {r.productivityRate}%
-                      </span>
-                    </td>
-                    <td className={`px-2 py-2.5 text-right tabular-nums ${r.absent ? "font-semibold text-danger" : ""}`}>{r.absent}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums">{r.lateCount ? `${r.lateCount}× · ${formatDuration(r.lateMinutes)}` : "—"}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{r.overtimeMinutes ? formatDuration(r.overtimeMinutes) : "—"}</td>
-                  </tr>
-                ))}
+                {attendance.map((r) => {
+                  const totalInfractions = r.lateCount + r.undertimeCount + r.systemTimeoutCount + r.noTimeInCount;
+                  const stage = getDisciplinaryStage(totalInfractions);
+                  return (
+                    <tr key={r.employeeId}>
+                      <td className="px-4 py-2.5">
+                        <Link href={`/dtr?employee=${r.employeeId}&from=${from}&to=${to}`} className="font-medium hover:text-brand">{r.name}</Link>
+                        <span className="block text-xs text-muted">{r.department}</span>
+                      </td>
+                      <td className="px-2 py-2.5 text-right tabular-nums">{r.scheduled}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums">{r.present}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums font-semibold text-emerald-600">{formatDurationPrecise(r.productiveSeconds)}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums text-amber-600">{r.issueSeconds > 0 ? formatDurationPrecise(r.issueSeconds) : "—"}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums">
+                        <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-semibold ${r.productivityRate >= 95 ? "bg-emerald-500/10 text-emerald-600" : r.productivityRate >= 80 ? "bg-amber-500/10 text-amber-600" : "bg-red-500/10 text-red-600"}`}>
+                          {r.productivityRate}%
+                        </span>
+                      </td>
+                      <td className={`px-2 py-2.5 text-right tabular-nums ${r.absent ? "font-semibold text-danger" : ""}`}>{r.absent}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums">{r.lateCount ? `${r.lateCount}× · ${formatDuration(r.lateMinutes)}` : "—"}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums">{r.undertimeCount ? `${r.undertimeCount}× · ${formatDuration(r.undertimeMinutes)}` : "—"}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums">{r.systemTimeoutCount ? <span className="text-purple-600 font-semibold">{r.systemTimeoutCount}×</span> : "—"}</td>
+                      <td className="px-3 py-2.5 text-center">
+                        <Badge tone={stage.tone}>{stage.label}</Badge>
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{r.overtimeMinutes ? formatDuration(r.overtimeMinutes) : "—"}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </Card>

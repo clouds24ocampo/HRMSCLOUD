@@ -2,7 +2,6 @@ import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { readStored, safeName, sniffType } from "@/lib/documents";
-import { isHr } from "@/lib/scope";
 
 // Proof of payment: HR and the employee the payslip belongs to.
 export async function GET(_: Request, { params }: { params: Promise<{ id: string; payoutId: string }> }) {

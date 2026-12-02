@@ -4,10 +4,9 @@ import { can } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { canViewEmployee, isHr } from "@/lib/scope";
+import { canViewEmployee } from "@/lib/scope";
 import { getMyEmployee } from "@/lib/employees";
 import { loadProject } from "@/lib/worksync-data";
-import { ROLES } from "@/lib/roles";
 import { acceptIncentive, awardIncentive, declineIncentive } from "@/lib/incentives";
 import type { FormState } from "@/app/login/actions";
 

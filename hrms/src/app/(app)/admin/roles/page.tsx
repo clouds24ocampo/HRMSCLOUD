@@ -16,7 +16,10 @@ export default async function RolesPage() {
   return (
     <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[1fr_20rem]">
       <section className="min-w-0 space-y-4">
-        <PageHeader title="Roles" subtitle="A role is a starting set of access. Built-in roles are fixed; make your own to fit your company, then fine-tune any one account from Users." />
+        <PageHeader
+          title="Corporate Roles & Access Control"
+          subtitle="Configure and customize system permissions for any corporate role as you please, create custom roles, or fine-tune individual accounts from Users."
+        />
         <p className="text-sm"><Link href="/admin/users" className="font-medium text-brand hover:underline">← Users</Link></p>
         <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
           {roles.map((r) => (

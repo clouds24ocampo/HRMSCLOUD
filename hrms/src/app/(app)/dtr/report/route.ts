@@ -4,7 +4,7 @@ import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { getOrgSettings } from "@/lib/settings";
-import { employeeScope, isHr } from "@/lib/scope";
+import { employeeScope } from "@/lib/scope";
 import { MAX_RANGE_DAYS } from "@/lib/dtr-data";
 import { loadDtrReport } from "@/lib/dtr-report";
 import { buildDtrPdf } from "@/lib/dtr-pdf";

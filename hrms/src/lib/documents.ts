@@ -6,6 +6,7 @@ import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { config } from "@/lib/config";
 import { FILE_201, FILE_201_CATEGORY } from "@/lib/file201";
+import { isSafeSvg } from "@/lib/security-guard";
 
 export const DOC_CATEGORIES = ["201 File", "Identification", "Contract", "Certificate", "Education", "Medical", "Other"] as const;
 export const MAX_BYTES = config.documentMaxMb * 1024 * 1024;
@@ -17,6 +18,10 @@ export function sniffType(b: Uint8Array): { mime: string; ext: string } | null {
   if (b.length >= 5 && String.fromCharCode(...b.slice(0, 5)) === "%PDF-") return { mime: "application/pdf", ext: "pdf" };
   if (b.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v)) return { mime: "image/png", ext: "png" };
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { mime: "image/jpeg", ext: "jpg" };
+  if (b.length >= 4) {
+    const head = new TextDecoder().decode(b.slice(0, 1024)).trimStart();
+    if (head.startsWith("<svg") || (head.startsWith("<?xml") && head.includes("<svg"))) return { mime: "image/svg+xml", ext: "svg" };
+  }
   return null;
 }
 
@@ -69,24 +74,36 @@ export const items201 = (have: Map<string, { id: string; version: number; create
     return { ...r, doc: d ? { id: d.id, version: d.version, uploadedOn: d.createdAt.toISOString().slice(0, 10) } : null };
   });
 
-export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
-// Checks an uploaded picture (profile photo, signature) and stores it. Only real PNG or JPEG bytes are kept.
+// Checks an uploaded picture (profile photo, signature, company logo) and stores it.
+// Real PNG, JPEG, or safe static SVG bytes are kept; active-script SVGs are blocked to prevent Stored XSS.
 export async function saveImage(organizationId: string, file: FormDataEntryValue | null): Promise<{ key: string } | { error: string }> {
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a picture." };
-  if (file.size > MAX_IMAGE_BYTES) return { error: "That picture is too large. The limit is 3 MB." };
+  if (file.size > MAX_IMAGE_BYTES) return { error: "That picture is too large. The limit is 10 MB." };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = sniffType(bytes);
-  if (!type || type.mime === "application/pdf") return { error: "Only PNG or JPEG pictures are accepted." };
+  if (!type || type.mime === "application/pdf") return { error: "Only PNG, JPEG, or SVG pictures are accepted." };
+  if (type.mime === "image/svg+xml" && !isSafeSvg(bytes)) {
+    return { error: "That SVG contains unsupported scripts or active content and was blocked for security." };
+  }
   return { key: await saveFile(organizationId, bytes) };
 }
 
 // Serves a stored picture to a signed-in viewer who passed the access check.
+// SVG responses carry a strict sandboxed CSP so scripts can never execute even if opened directly.
 export async function imageResponse(storageKey: string | null | undefined, organizationId: string) {
   const bytes = storageKey ? await readStored(storageKey, organizationId) : null;
   const type = bytes ? sniffType(bytes) : null;
   if (!bytes || !type) return new Response("Not found", { status: 404 });
-  return new Response(new Uint8Array(bytes), {
-    headers: { "Content-Type": type.mime, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300" },
-  });
+  const headers: Record<string, string> = {
+    "Content-Type": type.mime,
+    "X-Content-Type-Options": "nosniff",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Cache-Control": "private, max-age=300",
+  };
+  if (type.mime === "image/svg+xml") {
+    headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+  }
+  return new Response(new Uint8Array(bytes), { headers });
 }

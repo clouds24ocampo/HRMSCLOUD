@@ -7,16 +7,16 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { getOrgSettings } from "@/lib/settings";
-import { isHr } from "@/lib/scope";
 import { formatDay, keyOfDbDate } from "@/lib/time";
 import { formatMoney } from "@/lib/money";
 import { Badge, Card, EmptyState, PageHeader, Stat } from "@/components/ui";
 import { GenerateContractForm, type EmployeeOption } from "./ContractForms";
+import type { ContractTemplateKey } from "@/lib/contract-templates";
 
 export default async function ContractsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ employee?: string; status?: string }>;
+  searchParams: Promise<{ employee?: string; status?: string; template?: string }>;
 }) {
   const me = await requireUser("/contracts");
   const settings = await getOrgSettings(me.organizationId);
@@ -96,10 +96,18 @@ export default async function ContractsPage({
             : "Review and electronically sign your employment agreements."
         }
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {hr && (
+              <Link
+                href="/contracts/templates"
+                className="rounded-xl border border-brand/40 bg-brand/10 px-4 py-2 text-sm font-semibold text-brand shadow-xs hover:bg-brand/20 transition flex items-center gap-1.5"
+              >
+                <Icon name="contract" className={ICON_INLINE} /> Inspect All Templates (30+)
+              </Link>
+            )}
             <Link
               href="/handbook"
-              className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold shadow-sm hover:border-brand hover:text-brand transition"
+              className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold shadow-xs hover:border-brand hover:text-brand transition"
             >
               <Icon name="handbook" className={ICON_INLINE} /> Company Handbook
             </Link>
@@ -164,6 +172,8 @@ export default async function ContractsPage({
             employees={employeeOptions}
             prefilledEmployeeId={sp.employee}
             companyName={me.organization.name}
+            isSuperAdmin={me.role.key === "SUPER_ADMIN"}
+            initialTemplateKey={sp.template as ContractTemplateKey | undefined}
           />
         </Card>
       )}

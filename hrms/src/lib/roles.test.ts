@@ -31,11 +31,11 @@ describe("canAccess", () => {
     expect(canAccess(ROLES.SUBCONTRACTOR, "/overtime")).toBe(false);
     expect(canAccess(ROLES.SUBCONTRACTOR, "/performance")).toBe(false);
     expect(canAccess(ROLES.SUBCONTRACTOR, "/learning")).toBe(false);
-    expect(canAccess(ROLES.SUBCONTRACTOR, "/documents")).toBe(false);
+    expect(canAccess(ROLES.SUBCONTRACTOR, "/documents")).toBe(true);
     expect(canAccess(ROLES.SUBCONTRACTOR, "/requests")).toBe(false);
   });
-  it("hides documents, digital ID, performance, learning, leave, and overtime from Employee role", () => {
-    expect(canAccess(ROLES.EMPLOYEE, "/documents")).toBe(false);
+  it("hides digital ID, performance, learning, leave, and overtime from Employee role while allowing documents", () => {
+    expect(canAccess(ROLES.EMPLOYEE, "/documents")).toBe(true);
     expect(canAccess(ROLES.EMPLOYEE, "/id")).toBe(false);
     expect(canAccess(ROLES.EMPLOYEE, "/performance")).toBe(false);
     expect(canAccess(ROLES.EMPLOYEE, "/learning")).toBe(false);

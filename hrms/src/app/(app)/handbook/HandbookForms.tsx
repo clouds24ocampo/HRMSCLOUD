@@ -1,61 +1,176 @@
 "use client";
 
-import { Icon, ICON_INLINE } from "@/components/Icon";
-import { useState, useTransition } from "react";
+import { useState, useRef, useTransition } from "react";
 import { useKeptForm } from "@/components/useKeptForm";
 import { Alert } from "@/components/Fields";
 import { buttonClass, ghostClass, inputClass } from "@/components/ui";
+import { LegalConsentDisclosure } from "@/components/DualPartySignoff";
+import { LEGAL_ESIGN_CONSENT_TEXT, LEGAL_ESIGN_CONSENT_VERSION } from "@/lib/legal-signature-constants";
 import { acknowledgeHandbookAction, createHandbookSectionAction, installItHandbookAction, updateHandbookSectionAction } from "./actions";
 import type { FormState } from "@/app/login/actions";
 
-export function AcknowledgeHandbookForm() {
+export function AcknowledgeHandbookForm({ defaultName = "" }: { defaultName?: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const drawingRef = useRef(false);
+  const [hasDrawn, setHasDrawn] = useState(false);
+  const [signatureData, setSignatureData] = useState("");
+  const [fullName, setFullName] = useState(defaultName);
   const [agreed, setAgreed] = useState(false);
   const f = useKeptForm(acknowledgeHandbookAction);
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    canvas.setPointerCapture(e.pointerId);
+    drawingRef.current = true;
+    const rect = canvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawingRef.current) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    if (!hasDrawn) setHasDrawn(true);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawingRef.current) return;
+    drawingRef.current = false;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // pointer release
+    }
+    if (canvasRef.current) {
+      setSignatureData(canvasRef.current.toDataURL("image/png"));
+    }
+  };
+
+  const clearCanvas = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setHasDrawn(false);
+    setSignatureData("");
+  };
+
   return (
-    <form {...f.formProps} className="rounded-2xl border-2 border-brand/40 bg-linear-to-r from-brand/10 via-surface to-surface p-5 space-y-4">
-      <div>
-        <h3 className="font-bold text-lg text-ink flex items-center gap-2">
-          <Icon name="handbook" className={ICON_INLINE} /> Handbook Receipt & Agreement
-        </h3>
-        <p className="text-sm text-muted">
-          All employees are required to acknowledge and adhere to company policies, disciplinary standards, and operational guidelines.
-        </p>
-      </div>
+    <div className="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+      <h3 className="font-semibold text-lg text-ink mb-4">Sign this document</h3>
 
-      <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3 text-sm cursor-pointer">
-        <input
-          type="checkbox"
-          required
-          checked={agreed}
-          onChange={(e) => setAgreed(e.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded accent-brand"
-        />
-        <span className="text-ink">
-          I confirm that I have read, understood, and will abide by all provisions of the Company Employee Handbook and Code of Discipline.
-        </span>
-      </label>
+      <form {...f.formProps} className="space-y-4">
+        <div>
+          <label htmlFor="handbook-signedName" className="block text-sm font-medium text-ink">
+            Your full name
+          </label>
+          <input
+            id="handbook-signedName"
+            type="text"
+            name="signedName"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="Juan Dela Cruz"
+            className="mt-1 w-full rounded-xl border border-line bg-bg px-3.5 py-2.5 text-sm text-ink shadow-xs focus:border-brand focus:outline-none"
+          />
+        </div>
 
-      <label className="block text-xs font-medium text-muted">
-        Optional Employee Note
-        <input
-          name="note"
-          maxLength={200}
-          placeholder="e.g. Read and acknowledged with thanks."
-          className={inputClass}
-        />
-      </label>
+        <div>
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-ink">Sign here</span>
+            <button
+              type="button"
+              onClick={clearCanvas}
+              className="text-sm text-muted hover:text-ink transition"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="mt-1 overflow-hidden rounded-xl border-2 border-dashed border-line bg-white">
+            <canvas
+              ref={canvasRef}
+              width={600}
+              height={180}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerLeave={handlePointerUp}
+              aria-label="Draw your signature"
+              className="h-36 w-full touch-none cursor-crosshair bg-white"
+            />
+          </div>
+          <input type="hidden" name="signature" value={signatureData} />
+        </div>
 
-      {f.state?.error && <Alert kind="error">{f.state.error}</Alert>}
-      {f.state?.ok && <Alert kind="success">{f.state.ok}</Alert>}
+        <div className="space-y-1">
+          <label htmlFor="handbook-password" className="block text-sm font-medium text-ink">
+            Account Password
+          </label>
+          <input
+            id="handbook-password"
+            type="password"
+            name="password"
+            required
+            autoComplete="current-password"
+            placeholder="Enter your account login password to authenticate"
+            className="w-full rounded-xl border border-line bg-bg px-3.5 py-2.5 text-sm text-ink shadow-xs focus:border-brand focus:outline-none"
+          />
+          <p className="text-[11px] text-muted">
+            Your account password verifies your identity and guarantees that this document is executed with your knowledge.
+          </p>
+        </div>
 
-      <button
-        disabled={!agreed || f.pending}
-        className={`${buttonClass} disabled:opacity-50`}
-      >
-        {f.pending ? "Submitting…" : "Acknowledge Handbook"}
-      </button>
-    </form>
+        <LegalConsentDisclosure />
+
+        <label className="flex items-start gap-2.5 text-xs text-ink/90 cursor-pointer pt-1">
+          <input
+            type="checkbox"
+            name="agree"
+            required
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded accent-[#8275f5]"
+          />
+          <span className="leading-relaxed">{LEGAL_ESIGN_CONSENT_TEXT}</span>
+        </label>
+        <input type="hidden" name="legalConsent" value={agreed ? "on" : ""} />
+        <input type="hidden" name="consentVersion" value={LEGAL_ESIGN_CONSENT_VERSION} />
+
+        {f.state?.error && <Alert kind="error">{f.state.error}</Alert>}
+        {f.state?.ok && <Alert kind="success">{f.state.ok}</Alert>}
+
+        <button
+          type="submit"
+          disabled={f.pending || !agreed || !hasDrawn}
+          className="w-full rounded-xl bg-[#8275f5] hover:bg-[#7264e8] active:scale-[0.99] py-3 px-4 font-semibold text-sm text-white shadow-xs transition disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {f.pending
+            ? "Authenticating & Signing…"
+            : !hasDrawn
+            ? "Draw your signature to sign"
+            : "Confirm & Sign Document"}
+        </button>
+      </form>
+    </div>
   );
 }
 

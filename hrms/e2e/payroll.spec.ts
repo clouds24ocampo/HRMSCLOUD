@@ -194,7 +194,8 @@ test("payroll: calculate, check every number, two-person approval, finalize and 
   await expect(row("Hugo Pay")).toContainText("₱8,640.00");
 
   // The payslip explains each line.
-  await row("Mona Pay").getByRole("link", { name: "View" }).click();
+  const monaSlip = await db.payslip.findFirstOrThrow({ where: { employeeName: { contains: "Mona" }, organization: { name: { contains: String(stamp) } } } });
+  await page.locator(`main a[href="/payslips/${monaSlip.id}"]:visible`).first().click(); // the "Voucher" link on Mona's row
   await expect(page.getByText("Draft: payroll for this period is not final yet")).toBeVisible();
   await expect(page.getByText("1 day × 1000.00")).toBeVisible();
   await expect(page.getByText("40 min × 2.08 per min")).toBeVisible();
@@ -239,7 +240,7 @@ test("payroll: calculate, check every number, two-person approval, finalize and 
   await emp.getByRole("link", { name: /First half/ }).click();
   await expect(emp.getByText("Net pay").first()).toBeVisible();
   await expect(emp.getByText("₱9,537.34").first()).toBeVisible();
-  await expect(emp.getByText("Final", { exact: true })).toBeVisible();
+  await expect(emp.getByText("Final / Released", { exact: true })).toBeVisible();
   const other = await db.payslip.findFirstOrThrow({ where: { employeeId: ids.da } });
   await emp.goto(`/payslips/${other.id}`);
   await expect(emp.getByText("could not be found")).toBeVisible();
@@ -283,7 +284,7 @@ test("overtime: only approved overtime is paid, and adjustments are applied on r
   await row.getByLabel("Reason for overtime").fill("Month-end closing");
   await row.getByRole("button", { name: "Request 1h 00m overtime" }).click();
   await expect(row.getByText("Overtime 1h 00m")).toBeVisible(); // the form becomes a status line
-  await expect(row.getByText("Pending")).toBeVisible();
+  await expect(row.getByText("Pending", { exact: true })).toBeVisible(); // the day also shows "DTR Pending"
 
   // HR is told, and decides.
   const hr = await browser.newPage();
@@ -310,16 +311,18 @@ test("overtime: only approved overtime is paid, and adjustments are applied on r
   // Mona: 11,000 + 1 h overtime (2.0833 x 60 x 1.25 = 156.25) + 1,000 transport = 12,156.25 gross
   await expect(hr.locator("tr", { hasText: "Mona Pay" })).toContainText("₱12,156.25");
   const p2Url = hr.url();
-  await hr.locator("tr", { hasText: "Mona Pay" }).getByRole("link", { name: "View" }).click();
+  const mona = await db.payslip.findFirstOrThrow({ where: { employeeName: { contains: "Mona" }, organization: { name: { contains: String(stamp) } } }, orderBy: { createdAt: "desc" } });
+  await hr.locator(`main a[href="/payslips/${mona.id}"]:visible`).first().click(); // the "Voucher" link on Mona's row
   await expect(hr.getByText("Overtime", { exact: true })).toBeVisible();
   await hr.goto(p2Url);
 
   await hr.getByLabel("Employee").selectOption({ label: "Pay, Mona · P-mo" });
-  await hr.getByLabel("Name on the payslip").fill("Correction: underpaid last period");
+  await hr.getByLabel("Adjustment Type").selectOption("EARNING"); // the form starts on "takes from pay"
+  await hr.getByLabel("Name on payslip voucher").fill("Correction: underpaid last period");
   await hr.getByLabel("Amount (pesos)").fill("250.00");
-  await hr.getByLabel("Reason (kept on record)").fill("Underpaid in the first half");
-  await hr.getByRole("button", { name: "Add adjustment" }).click();
-  await expect(hr.getByRole("status").filter({ hasText: "Adjustment added" })).toBeVisible();
+  await hr.getByLabel("Reason (kept on audit record & payslip)").fill("Underpaid in the first half");
+  await hr.getByRole("button", { name: /^Add (Adjustment|Penalty)/ }).click();
+  await expect(hr.getByRole("status").filter({ hasText: /Adjustment \/ penalty added/ })).toBeVisible();
   await hr.reload();
   await expect(hr.getByRole("button", { name: "Calculate payroll" })).toBeVisible(); // back to draft: it must be calculated again
   await hr.getByRole("button", { name: "Calculate payroll" }).click();

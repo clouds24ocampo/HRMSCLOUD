@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
-import { requirePerm, requireUser } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import { parsePesos } from "@/lib/money";
 import { dbDate } from "@/lib/time";
 import type { FormState } from "@/app/login/actions";

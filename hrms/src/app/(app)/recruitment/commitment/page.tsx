@@ -61,7 +61,7 @@ export default async function CommitmentResultsPage({ searchParams }: { searchPa
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
         title="Recruitment"
-        subtitle={`Corporate Commitment results. ${people.length} ${people.length === 1 ? "person has" : "people have"} finished it${started ? `, ${started} more ${started === 1 ? "has" : "have"} started` : ""}. The exam has no wrong answers: it shows what each person puts first when their own interest and the corporation's pull apart.`}
+        subtitle={`Corporate Commitment Covenants. ${people.length} ${people.length === 1 ? "candidate has" : "candidates have"} recorded their binding commitment under oath${started ? `, ${started} more ${started === 1 ? "has" : "have"} started` : ""}. These questionnaires record each person's permanent pledges to the corporation—showing how they commit to act when personal interest and corporate well-being pull apart.`}
       />
       <RecruitmentTabs />
 

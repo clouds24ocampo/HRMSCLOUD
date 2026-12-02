@@ -40,6 +40,7 @@ export default async function ExamPage({ params }: { params: Promise<{ applicant
     applicantId: app.id, examId: exam.id, title: exam.title, kindLabel: KIND_LABEL[exam.kind], jobTitle: app.job.title,
     questionCount: exam._count.questions, timeLimitMin: exam.timeLimitMin, instructions: exam.instructions,
     psychological: exam.kind === "PSYCHOLOGICAL", commitment: exam.kind === "COMMITMENT",
+    criticalDecision: exam.kind === "CRITICAL_DECISION",
     resumed: attempt ? { lang: asLang(attempt.lang), minutesLeft: Math.max(1, Math.ceil(secondsLeft(attempt.startedAt, exam.timeLimitMin) / 60)), leaves } : null,
   };
   return <ExamPlayer info={info} />;

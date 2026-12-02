@@ -5,8 +5,6 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { getOrgSettings } from "@/lib/settings";
-import { isHr } from "@/lib/scope";
-import { ROLES } from "@/lib/roles";
 import { addDays, dayKey, formatDay, formatTime, keyOfDbDate, zonedTimeToUtc } from "@/lib/time";
 import { Badge, Card, EmptyState, PageHeader, Stat, ghostClass } from "@/components/ui";
 import { cardFacts, FACTS_INCLUDE, personName, projectScope } from "@/lib/worksync-data";

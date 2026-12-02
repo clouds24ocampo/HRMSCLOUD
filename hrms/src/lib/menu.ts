@@ -10,12 +10,9 @@ export const MENU: NavGroup[] = [
     title: "People",
     items: [
       { href: "/employees", label: "Employees", icon: "employee" },
-      { href: "/contracts", label: "Contracts", icon: "contract" },
-      { href: "/handbook", label: "Company Handbook", icon: "handbook" },
       { href: "/organization", label: "Organization", icon: "organization" },
       { href: "/recruitment/dashboard", label: "Recruitment", icon: "recruitment" },
       { href: "/documents", label: "Documents", icon: "documents" },
-      { href: "/policies", label: "Policies", icon: "policies" },
       { href: "/id", label: "Digital ID", icon: "id" },
     ],
   },
@@ -24,6 +21,7 @@ export const MENU: NavGroup[] = [
     items: [
       { href: "/schedule", label: "Schedule", icon: "schedule" },
       { href: "/dtr", label: "DTR", icon: "dtr" },
+      { href: "/location", label: "Live GPS Map", icon: "location" },
       { href: "/overtime", label: "Overtime", icon: "overtime" },
       { href: "/leave", label: "Leave", icon: "leave" },
       { href: "/daily-report", label: "Daily report", icon: "dailyReport" },

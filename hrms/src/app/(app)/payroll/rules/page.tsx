@@ -10,6 +10,8 @@ import { getOrgSettings } from "@/lib/settings";
 import { dayKey, formatDay, keyOfDbDate } from "@/lib/time";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { AddRuleVersionForm, EndRuleForm, InstallButtons, RemoveRuleButton, RemoveWageOrderButton, WageOrderForm } from "./RulesForms";
+import { canAccessLegalCounter, LEGAL_DEFENSE_SHIELD } from "@/lib/ph/legal-counter-shield";
+import { LegalShieldViewer } from "./LegalShieldViewer";
 
 const fmt = (d: Date) => formatDay(keyOfDbDate(d), { month: "short", day: "numeric", year: "numeric" });
 
@@ -48,6 +50,10 @@ export default async function RulesPage() {
         The starter set (version {PACK_VERSION}, checked {PACK_AS_OF}) comes from the project&apos;s taxation, payroll and benefits guides and was spot-checked against BIR Annex E, the SSS 2025 schedule and RR 29-2025.
         Rates and rules change by circular. Have a payroll practitioner confirm them before the first real payroll, and run a trial payroll next to your current computation.
       </div>
+
+      {canAccessLegalCounter(me.role.key) && (
+        <LegalShieldViewer topics={LEGAL_DEFENSE_SHIELD} />
+      )}
 
       <Card className="space-y-3">
         <h2 className="text-lg font-semibold">Coverage today <Badge tone={missing.length === 0 ? "success" : "warning"}>{missing.length === 0 ? "complete" : `${missing.length} missing`}</Badge></h2>

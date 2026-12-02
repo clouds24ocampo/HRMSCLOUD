@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/auth";
 import { createEmployee, assignmentSnapshot } from "@/lib/employees";
 import { ROLES } from "@/lib/roles";
 import { accountProblem, checkRoleChoice, levelChangeProblem, levelOfPosition } from "@/lib/access";
-import { descendantIds, isHr } from "@/lib/scope";
+import { descendantIds } from "@/lib/scope";
 import { getMyEmployee } from "@/lib/employees";
 import { dbDate } from "@/lib/time";
 import { createChecklist } from "@/lib/checklists";
@@ -208,6 +208,7 @@ export async function updateDetails(employeeId: string, _: FormState, form: Form
   const parsed = z
     .object({
       firstName: text("a first name"), lastName: text("a last name"), email: optional, phone: optional, address: optional,
+      birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid birthday.").optional().or(z.literal("").transform(() => undefined)),
       hireDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the hire date."),
       username: z.string().trim().toLowerCase().optional().transform((v) => v || undefined),
       newPassword: z.string().optional().transform((v) => v || undefined),
@@ -215,6 +216,9 @@ export async function updateDetails(employeeId: string, _: FormState, form: Form
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
+  if (d.birthDate && (d.birthDate > new Date().toISOString().slice(0, 10) || d.birthDate < "1900-01-01")) {
+    return { error: "Check the date of birth." };
+  }
   const emp = await prisma.employee.findFirst({ where: { id: employeeId, organizationId: me.organizationId }, include: { user: { include: { role: true } } } });
   if (!emp) return { error: "Employee not found." };
   if (d.email && !z.email().safeParse(d.email).success) return { error: "Enter a valid email." };
@@ -243,18 +247,20 @@ export async function updateDetails(employeeId: string, _: FormState, form: Form
     }
   }
 
-  const before = { firstName: emp.firstName, lastName: emp.lastName, email: emp.email, phone: emp.phone, address: emp.address, hireDate: emp.hireDate.toISOString().slice(0, 10), username: user?.username ?? null, loginEmail: user?.email ?? null };
+  const before = { firstName: emp.firstName, lastName: emp.lastName, email: emp.email, phone: emp.phone, address: emp.address, birthDate: emp.birthDate ? emp.birthDate.toISOString().slice(0, 10) : null, hireDate: emp.hireDate.toISOString().slice(0, 10), username: user?.username ?? null, loginEmail: user?.email ?? null };
   await prisma.$transaction(async (tx) => {
-    await tx.employee.update({ where: { id: emp.id }, data: { firstName: d.firstName, lastName: d.lastName, email: d.email ?? null, phone: d.phone ?? null, address: d.address ?? null, hireDate: dbDate(d.hireDate) } });
+    await tx.employee.update({ where: { id: emp.id }, data: { firstName: d.firstName, lastName: d.lastName, email: d.email ?? null, phone: d.phone ?? null, address: d.address ?? null, birthDate: d.birthDate ? dbDate(d.birthDate) : null, hireDate: dbDate(d.hireDate) } });
     if (user) {
       await tx.user.update({ where: { id: user.id }, data: userData });
       if (d.newPassword) await tx.session.deleteMany({ where: { userId: user.id } }); // signed out everywhere
     }
   });
-  const after = { firstName: d.firstName, lastName: d.lastName, email: d.email ?? null, phone: d.phone ?? null, hireDate: d.hireDate, username: userData.username === undefined ? before.username : userData.username, loginEmail: userData.email ?? before.loginEmail };
+  const after = { firstName: d.firstName, lastName: d.lastName, email: d.email ?? null, phone: d.phone ?? null, birthDate: d.birthDate ?? null, hireDate: d.hireDate, username: userData.username === undefined ? before.username : userData.username, loginEmail: userData.email ?? before.loginEmail };
   await audit(me.id, "employee.details_updated", "Employee", emp.id, { before, after, passwordReset: !!d.newPassword }, me.organizationId);
   revalidatePath(`/employees/${emp.id}`);
   revalidatePath("/employees");
+  revalidatePath("/profile");
+  revalidatePath("/", "layout");
   return { ok: `Saved.${d.newPassword ? " The temporary password is set; they choose their own at the next sign-in." : ""}` };
 }
 

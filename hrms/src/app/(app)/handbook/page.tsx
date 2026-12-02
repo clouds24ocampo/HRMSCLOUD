@@ -5,12 +5,13 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { getOrgSettings } from "@/lib/settings";
-import { isHr } from "@/lib/scope";
 import { ensureHandbook } from "@/lib/handbook";
 import { formatDay, keyOfDbDate } from "@/lib/time";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { PrintButton } from "@/components/PrintButton";
-import { AcknowledgeHandbookForm, AddHandbookSectionForm, InstallItHandbookButton } from "./HandbookForms";
+import { AddHandbookSectionForm, AcknowledgeHandbookForm, InstallItHandbookButton } from "./HandbookForms";
+import { HandbookBookView } from "./HandbookBookView";
+import { DualPartySignoffCertificate } from "@/components/DualPartySignoff";
 
 export default async function HandbookPage() {
   const me = await requireUser("/handbook");
@@ -22,7 +23,7 @@ export default async function HandbookPage() {
   await ensureHandbook(me.organizationId, me.organization.name, me.organization.categoryKey);
 
   // Fetch sections and acknowledgment status
-  const [sections, myAck, allAcks, totalEmployees] = await Promise.all([
+  const [sections, myAck, allAcks, totalEmployees, myPosition] = await Promise.all([
     prisma.handbookSection.findMany({
       where: { organizationId: me.organizationId },
       orderBy: { sortOrder: "asc" },
@@ -42,7 +43,25 @@ export default async function HandbookPage() {
           where: { organizationId: me.organizationId, status: { in: ["ACTIVE", "ON_LEAVE"] } },
         })
       : 0,
+    mine.positionId
+      ? prisma.position.findUnique({
+          where: { id: mine.positionId },
+          select: { title: true },
+        })
+      : null,
   ]);
+
+  let employeeSignatureImage: string | null = null;
+  if (myAck?.note) {
+    try {
+      const parsed = JSON.parse(myAck.note);
+      if (parsed && typeof parsed === "object" && parsed.signatureImage) {
+        employeeSignatureImage = parsed.signatureImage;
+      }
+    } catch {
+      // plain text note
+    }
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -100,56 +119,42 @@ export default async function HandbookPage() {
         </Card>
       )}
 
-      {/* Table of Contents Header */}
-      <Card className="print:hidden">
-        <h2 className="font-bold text-sm text-ink mb-2"><Icon name="list" className={ICON_INLINE} /> Table of Contents</h2>
-        <ul className="grid gap-2 sm:grid-cols-2 text-xs">
-          {sections.map((s) => (
-            <li key={s.id}>
-              <a
-                href={`#${s.slug}`}
-                className="font-medium text-brand hover:underline flex items-center gap-1.5"
-              >
-                <span>•</span>
-                <span>{s.title}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      {/* Interactive Paginated Book Reader */}
+      <HandbookBookView
+        organizationName={me.organization.name}
+        sections={sections}
+        myAck={myAck}
+        employeeName={`${mine.firstName} ${mine.lastName}`}
+        employeeNo={mine.employeeNo}
+        employeeTitle={myPosition?.title ?? null}
+      />
 
-      {/* Handbook Content Document */}
-      <div className="space-y-6">
-        {sections.map((s) => (
-          <div key={s.id} id={s.slug} className="scroll-mt-6">
-            <Card className="p-6 sm:p-8 bg-surface border shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b border-line pb-3">
-                <h2 className="text-xl font-bold tracking-tight text-ink">{s.title}</h2>
-                <span className="text-[11px] font-semibold text-muted uppercase">
-                  Section {s.sortOrder}
-                </span>
-              </div>
-
-              <div className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-ink/90 space-y-3">
-                {s.content}
-              </div>
-            </Card>
-          </div>
-        ))}
-      </div>
-
-      {/* HR Add Chapter */}
-      {hr && (
-        <div className="print:hidden">
-          <div className="mb-4"><InstallItHandbookButton installed={sections.some((s) => s.slug === "welcome-and-purpose")} /></div>
-          <AddHandbookSectionForm />
+      {/* Official Sign-off Section: Shows Dual-Party Certificate if signed, or prominent Signing Pad if unsigned */}
+      {myAck ? (
+        <DualPartySignoffCertificate
+          organizationName={me.organization.name}
+          companyRepresentativeName={`${me.organization.name} HR Operations`}
+          companyRepresentativeTitle="Corporate Compliance & Human Resources"
+          employeeName={`${mine.firstName} ${mine.lastName}`}
+          employeeTitle={myPosition?.title ?? "Employee"}
+          employeeNo={mine.employeeNo}
+          signatureImageUrl={employeeSignatureImage}
+          signedAt={myAck.signedAt}
+          timezone={settings.timezone}
+        />
+      ) : (
+        <div id="sign-handbook-section" className="space-y-3">
+          <AcknowledgeHandbookForm defaultName={`${mine.firstName} ${mine.lastName}`} />
         </div>
       )}
 
-      {/* Acknowledgment Card for Employee */}
-      {!myAck && (
-        <div className="print:hidden">
-          <AcknowledgeHandbookForm />
+      {/* HR Add Chapter */}
+      {hr && (
+        <div className="print:hidden pt-6">
+          <div className="mb-4">
+            <InstallItHandbookButton installed={sections.some((s) => s.slug === "welcome-and-purpose")} />
+          </div>
+          <AddHandbookSectionForm />
         </div>
       )}
     </div>

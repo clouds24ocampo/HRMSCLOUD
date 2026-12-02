@@ -19,7 +19,10 @@ async function main() {
     return console.log(`new version: ${old.length} old exam(s) turned off, results kept; added ${COMMITMENT.length} questions`);
   }
   const have = await db.exam.findFirst({ where: { organizationId: org.id, kind: "COMMITMENT" }, include: { attempts: { select: { id: true, submittedAt: true, applicant: { select: { name: true } } } } } });
-  if (have && !process.argv.includes("--refresh")) return console.log("keep   commitment exam: already exists");
+  if (have && !process.argv.includes("--refresh")) {
+    await db.exam.updateMany({ where: { organizationId: org.id, kind: "COMMITMENT" }, data: { instructions: COMMITMENT_INSTRUCTIONS } });
+    return console.log("keep   commitment exam: already exists (instructions updated)");
+  }
   if (have?.attempts.some((a) => a.submittedAt)) throw new Error("Refused: applicants already submitted the commitment exam. Their answers would no longer match the questions.");
   if (have) {
     const open = have.attempts; // started, not submitted: their answers are not saved yet, so they start again with the new questions

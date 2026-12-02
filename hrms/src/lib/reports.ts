@@ -15,7 +15,10 @@ export type AttendanceRow = {
   leave: number;
   lateCount: number;
   lateMinutes: number;
+  undertimeCount: number;
   undertimeMinutes: number;
+  systemTimeoutCount: number;
+  noTimeInCount: number;
   overtimeMinutes: number;
   workedMinutes: number;
   productiveSeconds: number;
@@ -43,6 +46,33 @@ export async function attendanceSummary(me: Actor, myEmployeeId: string, from: s
     const activeSec = prodSec + issueSec;
     const prodRate = activeSec > 0 ? Math.round((prodSec / activeSec) * 1000) / 10 : (prodSec > 0 ? 100 : 0);
 
+    // Calculate undertimeCount, systemTimeoutCount, and noTimeInCount accurately per day
+    let undertimeCount = 0;
+    let systemTimeoutCount = 0;
+    let noTimeInCount = 0;
+
+    for (const row of r) {
+      const dayPunches = d.punchesByDay.get(row.day) ?? [];
+      const hasSystemLogout = dayPunches.some(
+        (punch) => punch.source === "SYSTEM" || punch.note?.toLowerCase().includes("system")
+      );
+
+      // Undertime: Clocked out early before scheduled shift end, and NOT a system timeout
+      if (row.undertimeMinutes > 0 && row.lastOut && !hasSystemLogout) {
+        undertimeCount++;
+      }
+
+      // System Log Out: System forced timeout due to forgotten punch-out OR incomplete session
+      if (hasSystemLogout || (row.firstIn && !row.lastOut && row.status === "INCOMPLETE")) {
+        systemTimeoutCount++;
+      }
+
+      // No Time In: Scheduled shift but 0 punches recorded and unexcused absence
+      if (row.shift && row.status === "ABSENT") {
+        noTimeInCount++;
+      }
+    }
+
     out.push({
       employeeId: p.id,
       employeeNo: p.employeeNo,
@@ -54,7 +84,10 @@ export async function attendanceSummary(me: Actor, myEmployeeId: string, from: s
       leave: r.filter((x) => x.status === "LEAVE").length,
       lateCount: r.filter((x) => x.lateMinutes > 0).length,
       lateMinutes: r.reduce((n, x) => n + x.lateMinutes, 0),
+      undertimeCount,
       undertimeMinutes: r.reduce((n, x) => n + x.undertimeMinutes, 0),
+      systemTimeoutCount,
+      noTimeInCount,
       overtimeMinutes: r.reduce((n, x) => n + x.overtimeMinutes, 0),
       workedMinutes: r.reduce((n, x) => n + x.workedMinutes, 0),
       productiveSeconds: prodSec,

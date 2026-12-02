@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     [
       "Employee no", "Name", "Department", "Scheduled days", "Present", "Absent", "Leave",
       "Productive (sec)", "Issues (sec)", "Breaks (sec)", "Productivity (%)",
-      "Late days", "Late (min)", "Undertime (min)", "Overtime candidate (min)", "Worked (min)"
+      "Late days", "Late (min)", "Undertime days", "Undertime (min)", "System Logout days", "No In days", "Overtime candidate (min)", "Worked (min)"
     ].join(",")
   ];
   for (const r of rows) {
@@ -33,7 +33,7 @@ export async function GET(req: Request) {
       [
         r.employeeNo, r.name, r.department, r.scheduled, r.present, r.absent, r.leave,
         r.productiveSeconds, r.issueSeconds, r.breakSeconds, `${r.productivityRate}%`,
-        r.lateCount, r.lateMinutes, r.undertimeMinutes, r.overtimeMinutes, r.workedMinutes
+        r.lateCount, r.lateMinutes, r.undertimeCount, r.undertimeMinutes, r.systemTimeoutCount, r.noTimeInCount, r.overtimeMinutes, r.workedMinutes
       ].map(cell).join(",")
     );
   }

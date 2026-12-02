@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
-import { canViewEmployee, isHr } from "@/lib/scope";
+import { canViewEmployee, descendantIds } from "@/lib/scope";
 import { dbDate, formatDay, keyOfDbDate } from "@/lib/time";
 import { getOrgSettings } from "@/lib/settings";
 import { LEVEL_LABEL } from "@/lib/defaults";
@@ -27,6 +27,13 @@ import { dayKey } from "@/lib/time";
 import { STATUS_LABEL, STATUS_TONE } from "@/lib/labels";
 import { WAGE_BASIS_LABEL, suggestBasis } from "@/lib/ph/calc";
 import { PreviousEmploymentForm, RemovePreviousButton, TaxProfileForm } from "../TaxForms";
+import { commitmentRecord } from "@/lib/exam-results";
+import { commitmentBand } from "@/lib/commitment-result";
+import { asLang, type Answers } from "@/lib/exams";
+import { birthdayInfo } from "@/lib/birthday";
+import { BirthdayGreeting } from "@/components/BirthdayGreeting";
+import { decodeDecisionEnvelope, decodeMemoEnvelope, decodeRecipientResponse, MEMO_TYPE_META } from "@/lib/disciplinary-envelope";
+import { DISCIPLINARY_STATUS_LABEL, getDisciplinaryStage } from "@/lib/disciplinary-types";
 
 const CHANGE_LABEL = { HIRED: "Hired", ASSIGNMENT: "Assignment changed", STATUS: "Status changed" } as const;
 const fmt = (d: Date) => formatDay(keyOfDbDate(d), { year: "numeric", month: "short", day: "numeric" });
@@ -99,6 +106,42 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   // Pay is personal: HR and the person themselves only.
   const breakdown = canPay || own ? await payBreakdown(me, mine.id, e.id, today, settings) : null;
   const f201 = canDocs ? items201((await load201(me.organizationId, [e.id])).get(e.id)) : null;
+
+  const pledge = e.userId
+    ? await prisma.examAttempt.findFirst({
+        where: {
+          submittedAt: { not: null },
+          exam: { kind: "COMMITMENT" },
+          applicant: { organizationId: me.organizationId, profile: { userId: e.userId } },
+        },
+        orderBy: { submittedAt: "desc" },
+        select: {
+          lang: true,
+          oathAt: true,
+          submittedAt: true,
+          answers: true,
+          score: true,
+          maxScore: true,
+          exam: {
+            select: {
+              title: true,
+              questions: {
+                select: { id: true, text: true, textTl: true, trait: true, options: true, sort: true },
+              },
+            },
+          },
+        },
+      })
+    : null;
+  const pledgeLang = asLang(pledge?.lang);
+  const pledgeRows = pledge
+    ? commitmentRecord(pledge.exam.questions, (pledge.answers ?? {}) as Answers, pledgeLang)
+    : [];
+  const pledgePct =
+    pledge && pledge.maxScore != null && pledge.score != null && pledge.maxScore > 0
+      ? Math.round((pledge.score / pledge.maxScore) * 100)
+      : null;
+  const pledgeBand = pledgePct !== null ? commitmentBand(pledgePct) : null;
   type Tab = { href: string; label: string; icon: IconName };
   const tabs = ([
     (can(me, "payslips.view_all") || own) && { href: own ? "/payslips" : `/payslips?employee=${e.id}`, label: "Payslips", icon: "payslip" },
@@ -118,9 +161,57 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       ])
     : [[], [], []];
 
+  const [allEmployees, directReports, empMemos] = await Promise.all([
+    prisma.employee.findMany({
+      where: { organizationId: me.organizationId, status: { not: "SEPARATED" } },
+      select: { id: true, firstName: true, lastName: true, managerId: true, position: { select: { title: true } } },
+    }),
+    prisma.employee.findMany({
+      where: { managerId: e.id, organizationId: me.organizationId, status: { not: "SEPARATED" } },
+      select: {
+        id: true,
+        employeeNo: true,
+        firstName: true,
+        lastName: true,
+        position: { select: { title: true } },
+        department: { select: { name: true } },
+      },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+    }),
+    prisma.disciplinaryAction.findMany({
+      where: { organizationId: me.organizationId, employeeId: e.id },
+      include: { issuer: { select: { firstName: true, lastName: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 12,
+    }),
+  ]);
+
+  const totalDownlineCount = Math.max(0, descendantIds(allEmployees, e.id).length - 1);
+
+  // Upline management chain
+  const uplineChain: { id: string; name: string; title: string | null }[] = [];
+  const empMap = new Map(allEmployees.map((x) => [x.id, x]));
+  let currMgrId = e.managerId;
+  while (currMgrId && empMap.has(currMgrId)) {
+    const mgr = empMap.get(currMgrId)!;
+    uplineChain.unshift({ id: mgr.id, name: `${mgr.firstName} ${mgr.lastName}`, title: mgr.position?.title ?? null });
+    currMgrId = mgr.managerId;
+  }
+
+  const bday = birthdayInfo(e.birthDate ? keyOfDbDate(e.birthDate) : null, today);
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       {me.role.key === ROLES.EMPLOYEE || me.role.key === ROLES.SUBCONTRACTOR ? <Link href="/dashboard" className="text-sm font-medium text-muted hover:text-ink">← Home</Link> : <Link href="/employees" className="text-sm font-medium text-muted hover:text-ink">← All employees</Link>}
+      {bday?.isBirthdayToday && (
+        <BirthdayGreeting
+          firstName={e.firstName}
+          organizationName={me.organization.name}
+          info={bday}
+          variant="card"
+          isSelf={own}
+        />
+      )}
       {via === "id" && (
         <p role="status" className="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm font-medium text-success">
           <Icon name="id" className={ICON_INLINE} /> Opened from the QR code on {e.firstName}&apos;s digital ID. Status: {STATUS_LABEL[e.status]}.
@@ -155,6 +246,9 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               ["Department", e.department?.name ?? "Not set"],
               ["Supervisor", e.manager ? `${e.manager.firstName} ${e.manager.lastName}` : "None"],
               ["Residential Address", e.address ?? "Not set"],
+              ["Birthday", bday ? `🎂 ${bday.formattedBirthday} (${bday.age} yrs)${bday.isBirthdayToday ? " · Today!" : ""}` : "Not set"],
+              ["Zodiac Sign", bday ? `${bday.zodiac.symbol} ${bday.zodiac.name} (${bday.zodiac.element})` : "Not set"],
+              ["Year of", bday ? `${bday.chineseZodiac.emoji} ${bday.chineseZodiac.label} (${bday.chineseZodiac.fullTitle})` : "Not set"],
               ["Email", e.email ?? "Not set"],
               ["Phone", e.phone ?? "Not set"],
               ["Sign-in", e.user ? `${e.user.username ? `${e.user.username} · ` : ""}${e.user.email} · ${e.user.role.name}` : "No sign-in"],
@@ -168,6 +262,11 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           <div className="mt-5 flex flex-wrap gap-2">
             <Link href={`/dtr?employee=${e.id}`} className={buttonClass}>View DTR</Link>
             <Link href={`/schedule?employee=${e.id}`} className="rounded-lg border border-line px-4 py-2.5 font-semibold transition hover:bg-bg">View schedule</Link>
+            {can(me, "location.track") && (
+              <Link href={`/location?employee=${e.id}`} className="rounded-lg border border-line px-4 py-2.5 font-semibold transition hover:border-brand hover:text-brand">
+                <Icon name="location" className={ICON_INLINE} /> Live GPS
+              </Link>
+            )}
             {canContract && <Link href={`/contracts?employee=${e.id}`} className="rounded-lg border border-line px-4 py-2.5 font-semibold transition hover:border-brand hover:text-brand"><Icon name="contract" className={ICON_INLINE} /> Contract</Link>}
           </div>
         </Card>
@@ -191,6 +290,147 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           <p className="mt-3 text-xs text-muted">History is never overwritten.</p>
         </Card>
       </div>
+
+      {/* Memos, Coaching & Progressive Disciplinary History */}
+      {(() => {
+        const activeDisciplineCount = empMemos.filter((m) => {
+          const env = decodeMemoEnvelope(m.description, m.title, m.proposedSanction);
+          return m.status !== "REJECTED_BY_UPLINE" && (env.docType === "NTE_SHOW_CAUSE" || env.docType === "NOTICE_OF_DECISION");
+        }).length;
+        const empStanding = getDisciplinaryStage(activeDisciplineCount);
+        return (
+          <Card className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+              <div>
+                <h2 className="font-semibold text-ink">Memos, Coaching &amp; Disciplinary Record</h2>
+                <p className="text-xs text-muted">
+                  Coaching memos, Notices to Explain (NTE), Notices of Decision, and R.A. 8792 signed acknowledgments.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={empStanding.tone}>{empStanding.label}</Badge>
+                <Link href="/profile?tab=memos" className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition hover:border-brand hover:text-brand">
+                  Manage / Issue Memo →
+                </Link>
+              </div>
+            </div>
+            {empMemos.length === 0 ? (
+              <p className="text-xs text-muted">Clean record — no memos, coaching logs, or disciplinary actions filed.</p>
+            ) : (
+              <ul className="divide-y divide-line/60 text-xs">
+                {empMemos.map((m) => {
+                  const env = decodeMemoEnvelope(m.description, m.title, m.proposedSanction);
+                  const resp = decodeRecipientResponse(m.employeeExplanation);
+                  const dec = decodeDecisionEnvelope(m.uplineNotes);
+                  const tMeta = MEMO_TYPE_META[env.docType];
+                  const sMeta = DISCIPLINARY_STATUS_LABEL[m.status];
+                  return (
+                    <li key={m.id} className="py-2.5 flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge tone={tMeta.badgeTone}>{tMeta.shortLabel}</Badge>
+                          <Badge tone={sMeta.tone}>{sMeta.label}</Badge>
+                          {resp?.recipientSignature && <Badge tone="success">✓ Legally Signed</Badge>}
+                          <span className="font-mono text-[10px] text-muted">{env.referenceNo}</span>
+                        </div>
+                        <p className="font-semibold text-ink">{m.title}</p>
+                        <p className="text-muted">
+                          {m.incidentDate} · Issued by {m.issuer.firstName} {m.issuer.lastName} · {dec?.finalSanctionLabel || m.proposedSanction}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        );
+      })()}
+
+      {/* Reporting Chain & Downline Structure */}
+      <Card className="space-y-4">
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-ink flex items-center gap-2">
+              <span className="text-lg" aria-hidden>👥</span> Reporting Chain & Downline Hierarchy
+            </h2>
+            <div className="flex items-center gap-2">
+              <Badge tone={directReports.length > 0 ? "brand" : "neutral"}>
+                {directReports.length} Direct Report{directReports.length === 1 ? "" : "s"}
+              </Badge>
+              {totalDownlineCount > 0 && (
+                <Badge tone="success">
+                  {totalDownlineCount} Total in Downline
+                </Badge>
+              )}
+            </div>
+          </div>
+          <p className="text-xs text-muted mt-1">
+            Upline managers have visibility into employee records, attendance, and activity throughout the reporting tree.
+          </p>
+        </div>
+
+        {/* Upline Chain */}
+        <div className="rounded-xl border border-line bg-surface/50 p-3 text-xs">
+          <p className="font-semibold text-muted uppercase tracking-wider text-[10px] mb-1.5">
+            ⬆️ Management Chain (Upline Supervisors)
+          </p>
+          {uplineChain.length === 0 ? (
+            <p className="text-muted italic">Top of organizational hierarchy (No upline supervisor).</p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5 font-medium">
+              {uplineChain.map((mgr) => (
+                <span key={mgr.id} className="flex items-center gap-1.5">
+                  <Link href={`/employees/${mgr.id}`} className="text-brand hover:underline">
+                    {mgr.name}
+                  </Link>
+                  {mgr.title && <span className="text-muted text-[11px]">({mgr.title})</span>}
+                  <span className="text-muted">→</span>
+                </span>
+              ))}
+              <span className="font-bold text-ink">{e.firstName} {e.lastName} (Current)</span>
+            </div>
+          )}
+        </div>
+
+        {/* Downline Subordinates */}
+        <div className="space-y-2">
+          <p className="font-semibold text-muted uppercase tracking-wider text-[10px]">
+            ⬇️ Direct Reports & Downline Subordinates
+          </p>
+          {directReports.length === 0 ? (
+            <p className="text-xs text-muted italic py-1">No direct reports. (Individual contributor)</p>
+          ) : (
+            <ul className="divide-y divide-line rounded-xl border border-line">
+              {directReports.map((r) => {
+                const subDownline = Math.max(0, descendantIds(allEmployees, r.id).length - 1);
+                return (
+                  <li key={r.id} className="flex items-center justify-between p-3 text-sm hover:bg-bg/50 transition">
+                    <div>
+                      <Link href={`/employees/${r.id}`} className="font-medium text-ink hover:text-brand hover:underline">
+                        {r.firstName} {r.lastName}
+                      </Link>
+                      <span className="ml-2 text-xs font-mono text-muted">{r.employeeNo}</span>
+                      <p className="text-xs text-muted">
+                        {r.position?.title ?? "No position"}{r.department ? ` · ${r.department.name}` : ""}
+                        {subDownline > 0 && <span className="ml-2 font-semibold text-brand">({subDownline} downlines below)</span>}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Link href={`/dtr?employee=${r.id}`} className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-muted hover:border-brand hover:text-brand">
+                        View DTR
+                      </Link>
+                      <Link href={`/employees/${r.id}`} className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-muted hover:border-brand hover:text-brand">
+                        Profile
+                      </Link>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </Card>
 
       <Card>
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
@@ -240,6 +480,54 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         <Card className="space-y-3">
           <h2 className="font-semibold">201 file</h2>
           <File201 employeeId={e.id} items={f201} mandatory={own && !canDocs} />
+        </Card>
+      )}
+
+      {pledge && (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xl" aria-hidden>🏛️</span>
+              <div>
+                <h2 className="text-base font-bold text-ink">Recorded Corporate Commitment & Binding Covenant</h2>
+                <p className="text-xs text-muted">
+                  Official employee covenant sworn under oath upon application and permanently bound to their personnel record.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {pledgeBand && <Badge tone={pledgeBand.tone}>{pledgeBand.label}</Badge>}
+              <Badge tone="brand">
+                {pledge.oathAt
+                  ? `Sworn ${formatDay(dayKey(pledge.oathAt, settings.timezone), { month: "short", day: "numeric", year: "numeric" })}`
+                  : "Recorded Under Oath"}
+              </Badge>
+            </div>
+          </div>
+          <p className="text-xs text-muted leading-relaxed">
+            These answers are NOT just historical test results—they constitute this employee&apos;s sworn commitments to the corporation throughout their employment. Supervisors and HR consult this record to evaluate alignment with stated pledges regarding loyalty, honesty when unobserved, confidentiality, emotional restraint, and enterprise protection.
+          </p>
+          <details className="rounded-xl border border-line p-3" open={!own}>
+            <summary className="cursor-pointer text-xs font-semibold text-ink">
+              Review {pledgeRows.length} Recorded Operational Commitments
+            </summary>
+            <ol className="mt-3 divide-y divide-line/60 text-xs">
+              {pledgeRows.map((r) => (
+                <li key={r.n} className="py-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-medium text-ink">
+                      {r.n}. {r.question}
+                    </p>
+                    {r.trait && <Badge tone="neutral">{r.trait}</Badge>}
+                  </div>
+                  <div className="mt-1.5 rounded-lg bg-surface/70 border border-line/50 p-2.5">
+                    <p className="text-[11px] font-semibold text-brand uppercase tracking-wider">Sworn Employee Commitment:</p>
+                    <p className="mt-0.5 text-xs font-medium text-ink">{r.chosen ?? "Not answered"}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </details>
         </Card>
       )}
 
@@ -373,7 +661,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           <EditDetailsForm
             employeeId={e.id}
             hasLogin={!!e.user}
-            current={{ firstName: e.firstName, lastName: e.lastName, email: e.user?.email ?? e.email ?? "", phone: e.phone ?? "", address: e.address ?? "", hireDate: keyOfDbDate(e.hireDate), username: e.user?.username ?? "" }}
+            current={{ firstName: e.firstName, lastName: e.lastName, email: e.user?.email ?? e.email ?? "", phone: e.phone ?? "", address: e.address ?? "", birthDate: e.birthDate ? keyOfDbDate(e.birthDate) : "", hireDate: keyOfDbDate(e.hireDate), username: e.user?.username ?? "" }}
           />
         </Card>
       )}

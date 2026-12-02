@@ -9,10 +9,14 @@
     "start": "npm run start --prefix hrms",
     "lint": "npm run lint --prefix hrms",
     "test": "npm run test --prefix hrms",
+    "test:watch": "npm run test:watch --prefix hrms",
     "typecheck": "npm run typecheck --prefix hrms",
     "db:seed": "npm run db:seed --prefix hrms"
   },
   "dependencies": {
     "animejs": "^4.5.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

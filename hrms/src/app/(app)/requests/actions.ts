@@ -9,7 +9,6 @@ import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { notify, userIdOfEmployee } from "@/lib/notify";
 import { ROLES } from "@/lib/roles";
-import { isHr } from "@/lib/scope";
 import { REQUEST_CATEGORIES } from "@/lib/labels";
 import type { FormState } from "@/app/login/actions";
 

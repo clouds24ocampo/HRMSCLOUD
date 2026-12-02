@@ -45,6 +45,7 @@ model Organization {
   timeEvents         TimeEvent[]
   leaveTypes         LeaveType[]
   leaveRequests      LeaveRequest[]
+  leaveGrants        LeaveCreditGrant[]
   stampTypes         TimeStampType[]
   regulars           RegularSchedule[]
   notifications      Notification[]
@@ -95,6 +96,8 @@ model Organization {
   idCard             IdCardSettings?
   conversations      Conversation[]
   calls              CallSession[]
+  dtrApprovals       DtrApproval[]
+  disciplinaryActions DisciplinaryAction[]
   createdAt          DateTime                 @default(now())
   updatedAt          DateTime                 @updatedAt
 }
@@ -282,6 +285,7 @@ model Employee {
   regulars       RegularSchedule[]
   timeEvents     TimeEvent[]
   leaveRequests  LeaveRequest[]
+  leaveGrants    LeaveCreditGrant[]
   overtime       OvertimeRequest[]
   compensations  Compensation[]
   components     EmployeeComponent[]
@@ -305,7 +309,15 @@ model Employee {
   contracts      Contract[]
   handbookAcks   HandbookAcknowledgment[]
   signatures     PolicySignature[]
+  dtrApprovals          DtrApproval[]
+  disciplinaryReceived  DisciplinaryAction[]     @relation("DisciplinaryRecipient")
+  disciplinaryIssued    DisciplinaryAction[]     @relation("DisciplinaryIssuer")
+  disciplinaryEndorsed  DisciplinaryAction[]     @relation("DisciplinaryUpline")
   address        String?
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  bloodType             String?
+  employeeSignatureKey  String?
   // Government numbers shown on the back of the digital ID. Kept in step with the tax profile's numbers (see saveTaxProfile).
   sssNo          String?
   philhealthNo   String?
@@ -524,18 +536,51 @@ enum LeaveStatus {
 }
 
 model LeaveType {
-  id             String         @id @default(cuid())
-  organizationId String
-  organization   Organization   @relation(fields: [organizationId], references: [id])
-  name           String
-  annualDays     Int
-  paid           Boolean        @default(true)
-  archivedAt     DateTime?
-  requests       LeaveRequest[]
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id               String             @id @default(cuid())
+  organizationId   String
+  organization     Organization       @relation(fields: [organizationId], references: [id])
+  name             String
+  code             String?            // SIL, VL, SL, MATERNITY, PATERNITY, SOLO_PARENT, VAWC, MAGNA_CARTA, BEREAVEMENT, EMERGENCY
+  annualDays       Int
+  paid             Boolean            @default(true)
+  minMonthsTenure  Int                @default(0) // e.g. 12 for SIL, 6 for Solo Parent / Magna Carta / Regularization
+  requiresRegular  Boolean            @default(false) // true if only regular employees are entitled under policy
+  creditMode       String             @default("AUTOMATIC") // AUTOMATIC | FOR_APPROVAL
+  legalBasis       String?            @db.Text // DOLE / Labor Code / Republic Act basis
+  documentReq      String?            // Legal proof / documentation required
+  applicableGender String?            @default("ALL") // ALL | FEMALE | MALE
+  archivedAt       DateTime?
+  requests         LeaveRequest[]
+  grants           LeaveCreditGrant[]
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 
   @@unique([organizationId, name])
+}
+
+model LeaveCreditGrant {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  employeeId     String
+  employee       Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveTypeId    String
+  leaveType      LeaveType    @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+  year           Int
+  days           Float        @default(0)
+  mode           String       @default("AUTOMATIC") // AUTOMATIC | FOR_APPROVAL
+  status         String       @default("ACTIVE") // ACTIVE | PENDING_APPROVAL | REJECTED
+  legalBasis     String?      @db.Text
+  qualification  String?
+  notes          String?
+  decidedById    String?
+  decidedAt      DateTime?
+  decisionNote   String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([employeeId, leaveTypeId, year])
+  @@index([organizationId, status])
 }
 
 model LeaveRequest {
@@ -550,6 +595,8 @@ model LeaveRequest {
   endDate        DateTime     @db.Date
   days           Int
   reason         String
+  documentUrl    String?
+  statutoryBasis String?
   status         LeaveStatus  @default(PENDING)
   decidedById    String?
   decidedAt      DateTime?
@@ -1054,6 +1101,7 @@ enum ExamKind {
   KNOWLEDGE // right and wrong answers, scored against the position
   PSYCHOLOGICAL // no wrong answers: each choice carries points toward fit
   COMMITMENT // commitment and oath to the corporation: scored like a psychological exam, taken after an oath
+  CRITICAL_DECISION // strategic decisions and mindset under pressure: prioritizes corporate benefit and institutional well-being
 }
 
 // jobId null = taken by applicants of every job.
@@ -1587,6 +1635,15 @@ model IdCardSettings {
   organization   Organization @relation(fields: [organizationId], references: [id])
   title          String       @default("EMPLOYEE ID")
   accent         String       @default("#2563eb")
+  color1         String       @default("#06122e") // Annual dark gradient stop 1 (Super Admin controlled)
+  color2         String       @default("#0b2a5c") // Annual dark gradient stop 2 (Super Admin controlled)
+  accentColor    String       @default("#35d0ff") // Annual accent / glow color (Super Admin controlled)
+  themeYear      Int          @default(2026)      // Current annual ID theme year (Super Admin controlled)
+  fontFamily     String       @default("Orbitron,Eurostile,'Segoe UI',sans-serif")
+  fontSize       Int          @default(21)
+  companyType    String       @default("Corporation")
+  returnPolicy   String?
+  departmentColors Json?      // JSON mapping of department name -> color hex
   showPosition   Boolean      @default(true)
   showDepartment Boolean      @default(true)
   showHireDate   Boolean      @default(true)
@@ -2067,3 +2124,97 @@ model WsCardLabel {
   @@id([cardId, labelId])
   @@index([labelId])
 }
+
+// ───────── Two-Tiered Daily & Period DTR Approvals ─────────
+// Tier 1: Direct Line Manager / Supervisor Approval
+// Tier 2: Higher Supervisor / Upline / Department Head Endorsement (Required before Payroll)
+model DtrApproval {
+  id                   String            @id @default(cuid())
+  organizationId       String
+  organization         Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId           String
+  employee             Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  dayKey               String            // "YYYY-MM-DD" or period key e.g. "2026-11-23"
+  weekStartKey         String?           // "YYYY-MM-DD" for weekly grouping
+  status               DtrApprovalStatus @default(PENDING_SUPERVISOR)
+
+  // Tier 1: Direct Line Supervisor
+  supervisorId         String?
+  supervisorApprovedAt DateTime?
+  supervisorNotes      String?
+
+  // Tier 2: Higher Supervisor / Upline / Department Head / HR
+  uplineId             String?
+  uplineApprovedAt     DateTime?
+  uplineNotes          String?
+
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  @@unique([organizationId, employeeId, dayKey])
+  @@index([organizationId, employeeId])
+  @@index([organizationId, dayKey])
+}
+
+enum DtrApprovalStatus {
+  PENDING_SUPERVISOR
+  APPROVED_BY_SUPERVISOR
+  APPROVED_BY_UPLINE
+  REJECTED
+}
+
+// ───────── Disciplinary Action & Attendance Memos ─────────
+// Supervisor issues notice for schedule/attendance infraction; requires Higher Supervisor (Upline) endorsement
+model DisciplinaryAction {
+  id                   String               @id @default(cuid())
+  organizationId       String
+  organization         Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId           String               // Subordinate receiving the notice
+  employee             Employee             @relation("DisciplinaryRecipient", fields: [employeeId], references: [id], onDelete: Cascade)
+  issuerId             String               // Supervisor who issued it
+  issuer               Employee             @relation("DisciplinaryIssuer", fields: [issuerId], references: [id], onDelete: Cascade)
+  uplineApproverId     String?              // Higher supervisor who must endorse/approve
+  uplineApprover       Employee?            @relation("DisciplinaryUpline", fields: [uplineApproverId], references: [id], onDelete: SetNull)
+
+  incidentDate         String               // "YYYY-MM-DD"
+  category             DisciplinaryCategory
+  title                String
+  description          String
+  proposedSanction     String               // "VERBAL_WARNING", "WRITTEN_REPRIMAND", "FIRST_WRITTEN_NOTICE", "SUSPENSION", "EXPLANATION_HEARING"
+  status               DisciplinaryStatus   @default(PENDING_UPLINE_APPROVAL)
+
+  // Upline decision
+  uplineNotes          String?
+  uplineDecidedAt      DateTime?
+
+  // Employee response
+  employeeExplanation  String?
+  employeeRespondedAt  DateTime?
+
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  @@index([organizationId, employeeId])
+  @@index([organizationId, issuerId])
+  @@index([organizationId, uplineApproverId])
+}
+
+enum DisciplinaryCategory {
+  HABITUAL_TARDINESS
+  UNAUTHORIZED_ABSENCE
+  UNDERTIME_EARLY_DEPARTURE
+  SCHEDULE_ABANDONMENT
+  CLOCK_PUNCH_FRAUD
+  POLICY_VIOLATION
+  MISCONDUCT
+}
+
+enum DisciplinaryStatus {
+  DRAFT
+  PENDING_UPLINE_APPROVAL
+  APPROVED_BY_UPLINE
+  REJECTED_BY_UPLINE
+  SERVED
+  RESOLVED
+}
+

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { ROLES } from "@/lib/roles";
+import { ROLES, ROLE_SEED } from "@/lib/roles";
 import { effectivePerms, entryLevelProblem, isBuiltInRole, rolePerms, type Level } from "@/lib/permissions";
 
 // Server helpers for itemized access. The rules live in permissions.ts; these load the data and apply them.
@@ -8,8 +8,24 @@ export type Chooser = { id?: string; role: { key: string }; organizationId: stri
 
 const roleSelect = { id: true, key: true, name: true, description: true, permissions: true, organizationId: true } as const;
 
+export async function ensureBuiltInRoles() {
+  const existing = await prisma.role.findMany({ where: { organizationId: null }, select: { key: true } });
+  const existingKeys = new Set(existing.map((e) => e.key));
+  const missing = ROLE_SEED.filter((r) => !existingKeys.has(r.key));
+  if (missing.length > 0) {
+    for (const r of missing) {
+      await prisma.role.upsert({
+        where: { key: r.key },
+        update: { name: r.name, description: r.description },
+        create: { key: r.key, name: r.name, description: r.description },
+      });
+    }
+  }
+}
+
 // The built-in roles plus this company's own. Never another company's, never the applicant role.
-export function orgRoles(organizationId: string) {
+export async function orgRoles(organizationId: string) {
+  await ensureBuiltInRoles();
   return prisma.role.findMany({
     where: { key: { not: ROLES.APPLICANT }, OR: [{ organizationId: null }, { organizationId }] },
     select: roleSelect,

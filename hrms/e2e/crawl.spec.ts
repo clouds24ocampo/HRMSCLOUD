@@ -87,7 +87,7 @@ const report = (line: string) => appendFileSync(process.env.CRAWL_LOG ?? "test-r
 
 async function signIn(page: Page, who: string) {
   await page.goto("/login");
-  await page.getByLabel("Email or username").fill(mail(who));
+  await page.getByLabel("Email, username, or Employee ID").fill(mail(who));
   await page.getByLabel("Password").fill(pw);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);

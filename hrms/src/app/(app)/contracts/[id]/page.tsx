@@ -1,16 +1,15 @@
 import { can } from "@/lib/permissions";
-import { Icon, ICON_INLINE } from "@/components/Icon";
-import { DEFAULT_TIMEZONE } from "@/lib/locale";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CONTRACT_STATUS_BADGE as STATUS_BADGE } from "@/lib/labels";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
-import { isHr } from "@/lib/scope";
-import { formatDay, formatTime, keyOfDbDate } from "@/lib/time";
-import { Badge, Card } from "@/components/ui";
+import { formatDay, keyOfDbDate } from "@/lib/time";
+import { Badge } from "@/components/ui";
 import { IssueContractButton, PrintButton, RestoreContractButton, SignContractForm, VoidContractButton } from "../ContractForms";
+import { ContractBookView } from "./ContractBookView";
+import { DualPartySignoffCertificate } from "@/components/DualPartySignoff";
 
 export default async function ContractDetailPage({
   params,
@@ -45,6 +44,18 @@ export default async function ContractDetailPage({
   const isSigner = contract.employee.userId === me.id;
   const canSign = isSigner && contract.status === "ISSUED";
   const badge = STATUS_BADGE[contract.status] ?? STATUS_BADGE.DRAFT;
+
+  let employeeSignatureImage: string | null = null;
+  if (contract.signatureNote) {
+    try {
+      const parsed = JSON.parse(contract.signatureNote);
+      if (parsed && typeof parsed === "object" && parsed.signatureImage) {
+        employeeSignatureImage = parsed.signatureImage;
+      }
+    } catch {
+      // plain text note
+    }
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -81,57 +92,54 @@ export default async function ContractDetailPage({
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </div>
 
-      {/* Document View: Formatted for Reading & Printing */}
-      <Card className="p-8 sm:p-12 bg-white text-gray-900 border shadow-md print:shadow-none print:border-none print:p-0">
-        {/* Company Header */}
-        <header className="border-b-2 border-gray-900 pb-4 mb-6 text-center">
-          <h2 className="text-xl font-black uppercase tracking-wider text-gray-900">
-            {contract.organization.name}
-          </h2>
-          <p className="text-xs text-gray-600 mt-1">
-            Human Resources & People Operations · Republic of the Philippines
-          </p>
-        </header>
+      {/* Interactive Paginated Contract Book Reader with Dual-Party Running Footers */}
+      <ContractBookView
+        contractId={contract.id}
+        title={contract.title}
+        body={contract.body}
+        organizationName={contract.organization.name}
+        status={contract.status}
+        signedAt={contract.signedAt}
+        signatureNote={contract.signatureNote}
+        employeeName={`${contract.employee.firstName} ${contract.employee.lastName}`}
+        employeeNo={contract.employee.employeeNo}
+        employeeTitle={contract.employee.position?.title ?? null}
+        canSign={canSign}
+      />
 
-        {/* Contract Text Body */}
-        <div className="whitespace-pre-wrap font-serif text-sm leading-relaxed text-gray-900 space-y-4">
-          {contract.body}
-        </div>
-
-        {/* Formal Signature Certificate Box */}
-        <div className="mt-12 pt-8 border-t-2 border-gray-900 grid grid-cols-2 gap-8 text-xs font-sans">
-          <div>
-            <p className="font-bold uppercase text-gray-700">Company Authorized Officer:</p>
-            <div className="mt-8 border-t border-gray-400 pt-1">
-              <p className="font-bold text-gray-900">{contract.organization.name}</p>
-              <p className="text-gray-500">Human Resources Department</p>
-            </div>
-          </div>
-
-          <div>
-            <p className="font-bold uppercase text-gray-700">Employee Signature:</p>
-            <div className="mt-8 border-t border-gray-400 pt-1">
-              <p className="font-bold text-gray-900">
-                {contract.employee.firstName} {contract.employee.lastName}
-              </p>
-              <p className="text-gray-600">{contract.employee.position?.title ?? "Employee"}</p>
-              <p className="text-[11px] text-gray-500">Address: {contract.employee.address || "On File"}</p>
-              {contract.status === "SIGNED" && contract.signedAt && (
-                <div className="mt-2 inline-flex items-center gap-1.5 rounded bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-800">
-                  <span><Icon name="ok" className={ICON_INLINE} /> Digitally signed on</span> {formatDay(keyOfDbDate(contract.signedAt))} at {formatTime(contract.signedAt, DEFAULT_TIMEZONE)}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      {/* Signature Action Box for Employee */}
-      {canSign && (
-        <div className="print:hidden">
-          <SignContractForm contractId={contract.id} title={contract.title} />
+      {/* Status Notice for HR / Admin when viewing unsigned employee contracts */}
+      {!canSign && contract.status === "DRAFT" && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs font-medium text-amber-900 dark:text-amber-200">
+          ℹ️ This contract is currently in <strong>DRAFT</strong> status. Click the <strong>Issue Contract</strong> button above to release it to <strong>{contract.employee.firstName} {contract.employee.lastName}</strong> for electronic signing.
         </div>
       )}
+      {!canSign && contract.status === "ISSUED" && (
+        <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-4 text-xs font-medium text-blue-900 dark:text-blue-200">
+          ℹ️ This contract is <strong>ISSUED</strong> and currently awaiting electronic signature & password authentication from <strong>{contract.employee.firstName} {contract.employee.lastName}</strong>.
+        </div>
+      )}
+
+      {/* Official Sign-off Section: Shows Dual-Party Certificate if signed, or prominent Signing Pad if unsigned */}
+      {contract.status === "SIGNED" ? (
+        <DualPartySignoffCertificate
+          organizationName={contract.organization.name}
+          companyRepresentativeName={`${contract.organization.name} Authorized Officer`}
+          companyRepresentativeTitle="Human Resources & Legal Counsel"
+          employeeName={`${contract.employee.firstName} ${contract.employee.lastName}`}
+          employeeTitle={contract.employee.position?.title ?? "Employee"}
+          employeeNo={contract.employee.employeeNo}
+          signatureImageUrl={employeeSignatureImage}
+          signedAt={contract.signedAt}
+        />
+      ) : canSign ? (
+        <div id="sign-contract-section" className="space-y-3">
+          <SignContractForm
+            contractId={contract.id}
+            title={contract.title}
+            defaultName={`${contract.employee.firstName} ${contract.employee.lastName}`}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

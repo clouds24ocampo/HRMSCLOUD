@@ -41,7 +41,7 @@ async function signIn(page: import("@playwright/test").Page, who: string) {
 
 test("leader's schedule flows to the team; editing one member makes them Custom; click a day to change it", async ({ page }) => {
   await signIn(page, "mgr");
-  await page.goto("/schedule");
+  await page.goto("/schedule?view=weekly"); // the weekly grid carries the follows/custom labels
 
   const reg = page.locator("section").filter({ hasText: "Regular weekly schedule" });
   // Set only the leader: both members follow automatically.

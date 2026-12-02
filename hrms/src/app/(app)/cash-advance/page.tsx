@@ -5,7 +5,6 @@ import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { LEAVE_STATUS } from "@/lib/leave";
 import { formatMoney } from "@/lib/money";
-import { isHr } from "@/lib/scope";
 import { Badge, Card, EmptyState, PageHeader, Stat } from "@/components/ui";
 import { CancelCashAdvanceButton, DecideCashAdvanceForm, DeductCashAdvanceForm, RequestCashAdvanceForm } from "./CashAdvanceForms";
 import { cutoffFor } from "@/lib/cutoffs";

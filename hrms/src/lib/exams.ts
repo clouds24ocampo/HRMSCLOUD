@@ -32,24 +32,34 @@ export function shuffleSeeded<T>(items: readonly T[], seed: string): T[] {
   return out;
 }
 
-export const KIND_LABEL = { KNOWLEDGE: "Position knowledge", PSYCHOLOGICAL: "Psychological", COMMITMENT: "Commitment to the corporation" } as const;
+export const KIND_LABEL = {
+  KNOWLEDGE: "Position knowledge",
+  PSYCHOLOGICAL: "Psychological",
+  COMMITMENT: "Commitment to the corporation",
+  CRITICAL_DECISION: "Critical Mindset & Decision Under Pressure",
+} as const;
 export type ExamKindKey = keyof typeof KIND_LABEL;
-// The order an applicant takes the exams: corporate commitment first, then psychological, then position knowledge.
-export const EXAM_ORDER: Record<ExamKindKey, number> = { COMMITMENT: 0, PSYCHOLOGICAL: 1, KNOWLEDGE: 2 };
+// The order an applicant takes the exams: corporate commitment first, then critical mindset under pressure, then psychological, then position knowledge.
+export const EXAM_ORDER: Record<ExamKindKey, number> = {
+  COMMITMENT: 0,
+  CRITICAL_DECISION: 1,
+  PSYCHOLOGICAL: 2,
+  KNOWLEDGE: 3,
+};
 
 // Shown before the commitment exam. The applicant must tick the box; the time of the tick is saved with the attempt.
 export const OATH = {
   en: {
-    title: "My commitment and oath to the corporation",
-    text: "I declare that every answer I give in this examination is true and given in good faith. I make these answers as my commitment and oath to the corporation: to protect its interests, property, confidential information and good name, and to help it grow. I understand that an answer found to be false or dishonest may disqualify my application or, if I am hired, lead to action under company policy and the law.",
-    check: "I have read this and I swear that all my answers in this examination are my commitment and oath to the corporation.",
-    need: "Tick the box to take the oath before you start.",
+    title: "My Recorded Commitment & Binding Oath to the Corporation",
+    text: "I solemnly declare that every answer I select in this questionnaire is not merely an examination response, but my true, binding commitment and covenant to the corporation. I pledge to govern my conduct, decisions, and loyalties by these answers throughout my employment: to protect corporate assets, intellectual property, confidential records, and institutional well-being, and to prioritize enterprise integrity over personal convenience, panic, or compromise. I acknowledge that these answers are permanently recorded in my employee personnel file and will be referenced as my stated commitments throughout my tenure.",
+    check: "I understand and swear that every answer I submit is my binding, recorded commitment and covenant to the corporation.",
+    need: "Tick the box to take the oath and record your corporate commitment before starting.",
   },
   tl: {
-    title: "Ang aking pangako at panunumpa sa korporasyon",
-    text: "Ipinapahayag ko na ang bawat sagot ko sa pagsusulit na ito ay totoo at ibinibigay ko nang may mabuting loob. Ibinibigay ko ang mga sagot na ito bilang aking pangako at panunumpa sa korporasyon: ang pangalagaan ang interes, ari-arian, kumpidensyal na impormasyon at magandang pangalan nito, at tumulong sa paglago nito. Nauunawaan ko na ang sagot na mapatunayang hindi totoo o hindi tapat ay maaaring magdiskuwalipika sa aking aplikasyon o, kung ako ay matanggap, magresulta sa aksyon ayon sa patakaran ng kumpanya at ng batas.",
-    check: "Nabasa ko ito at sumusumpa ako na ang lahat ng sagot ko sa pagsusulit na ito ay aking pangako at panunumpa sa korporasyon.",
-    need: "Lagyan ng tsek ang kahon para manumpa bago magsimula.",
+    title: "Aking Nakatalang Pangako at Panunumpa sa Korporasyon",
+    text: "Taimtim kong ipinapahayag na ang bawat sagot na aking pipiliin sa talatanungang ito ay hindi lamang basta sagot sa pagsusulit, kundi aking totoo at umiiral na pangako at tipan sa korporasyon. Nangangako akong pamahalaan ang aking pagkilos, desisyon, at katapatan ayon sa mga sagot na ito sa buong panahon ng aking pagtatrabaho: upang pangalagaan ang mga ari-arian ng kumpanya, kumpidensyal na impormasyon, at kapakanan ng institusyon, at unahin ang integridad ng korporasyon kaysa sa sariling kaginhawahan o takot. Kinikilala ko na ang mga sagot na ito ay permanenteng nakatala sa aking 201 file at susuriin bilang aking mga opisyal na pangako.",
+    check: "Nauunawaan ko at sumusumpa ako na ang bawat sagot ko ay aking opisyal na nakatalang pangako at tipan sa korporasyon.",
+    need: "Lagyan ng tsek ang kahon upang manumpa bago magsimula.",
   },
 } as const;
 
