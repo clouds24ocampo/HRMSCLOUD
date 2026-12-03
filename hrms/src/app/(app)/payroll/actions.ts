@@ -5,9 +5,12 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
-import { requirePerm } from "@/lib/auth";
+import { requirePerm, requireUser } from "@/lib/auth";
+import { can } from "@/lib/permissions";
+import { MAX_BYTES, safeName, saveFile, sniffType } from "@/lib/documents";
 import { notify } from "@/lib/notify";
-import { parsePesos } from "@/lib/money";
+import { formatMoney, parsePesos } from "@/lib/money";
+import { PAYOUT_METHODS } from "@/lib/payout";
 import { calculatePeriod } from "@/lib/payroll-data";
 import { getOrgSettings } from "@/lib/settings";
 import { ROLES } from "@/lib/roles";
@@ -316,4 +319,117 @@ export async function loadPersonDays(periodId: string, employeeId: string): Prom
 
 export async function loadStandingDays(periodId: string, employeeId: string): Promise<ActivityDay[]> {
   return personActivity(periodId, employeeId);
+}
+
+/**
+ * Mark an employee or subcontractor in a payroll list as Paid with mandatory proof of payment
+ * (Bank Account, Cash, or E-Wallet receipt/screenshot in PDF, PNG, or JPEG).
+ * Settling immediately clears pending payout status so HR can reconcile every line in the register.
+ */
+export async function markPayslipPaid(payslipId: string, _: FormState, form: FormData): Promise<FormState> {
+  const me = await requireUser("/payroll");
+  if (!can(me, "payslips.record_payment") && !can(me, "payroll.manage")) {
+    return { error: "Only authorized HR or Payroll managers can mark payroll payments as paid." };
+  }
+
+  const parsed = z
+    .object({
+      method: z.enum(PAYOUT_METHODS, { error: "Choose Bank Account, Cash, or E-Wallet." }),
+      reference: z.string().trim().max(120).optional().transform((v) => v || null),
+      paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the payment date."),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const cents = parsePesos(form.get("amount"));
+  if (cents === null || cents < 0) return { error: "Enter a valid amount paid in pesos." };
+
+  const slip = await prisma.payslip.findFirst({
+    where: { id: payslipId, organizationId: me.organizationId },
+    include: {
+      period: { select: { id: true, name: true } },
+      employee: { select: { userId: true } },
+    },
+  });
+  if (!slip) return { error: "Payslip not found in this organization." };
+
+  // Proof of payment is strictly required (PDF, PNG, or JPEG — magic-byte verified).
+  const file = form.get("proof");
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: "Proof of payment is required. Upload a PDF, PNG, or JPEG receipt or transfer screenshot." };
+  }
+  if (file.size > MAX_BYTES) {
+    return { error: `The proof file is too large. The limit is ${Math.round(MAX_BYTES / 1024 / 1024)} MB.` };
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const detected = sniffType(bytes);
+  if (!detected || detected.mime === "image/svg+xml") {
+    return { error: "Upload proof of payment as a PDF, PNG, or JPEG file." };
+  }
+
+  const proofKey = await saveFile(me.organizationId, bytes);
+  const proofName = safeName(file.name);
+  const settleNow = form.get("settleImmediately") === "on";
+
+  const payout = await prisma.payout.create({
+    data: {
+      organizationId: me.organizationId,
+      payslipId: slip.id,
+      amountCents: cents,
+      method: parsed.data.method,
+      reference: parsed.data.reference,
+      paidOn: dbDate(parsed.data.paidOn),
+      proofKey,
+      proofName,
+      proofMime: detected.mime,
+      recordedById: me.id,
+      status: settleNow ? "CONFIRMED" : "WAITING",
+      answeredAt: settleNow ? new Date() : null,
+      employeeNote: settleNow ? "Marked paid and settled by Payroll/HR with uploaded proof of payment." : null,
+    },
+  });
+
+  await audit(
+    me.id,
+    "payout.marked_paid",
+    "Payout",
+    payout.id,
+    {
+      payslipId: slip.id,
+      periodId: slip.period.id,
+      amountCents: cents,
+      netCents: slip.netCents,
+      method: payout.method,
+      reference: payout.reference,
+      settled: settleNow,
+      proof: true,
+    },
+    me.organizationId
+  );
+
+  if (slip.employee.userId) {
+    await notify(
+      me.organizationId,
+      [slip.employee.userId],
+      {
+        title: settleNow
+          ? `Salary paid for ${slip.period.name}: ${formatMoney(cents)}`
+          : `Please confirm your pay for ${slip.period.name}: ${formatMoney(cents)}`,
+        body: `${payout.method}${payout.reference ? ` · Ref: ${payout.reference}` : ""} · Proof of payment attached`,
+        href: `/payslips/${slip.id}`,
+      },
+      me.id
+    );
+  }
+
+  revalidatePath("/payroll");
+  revalidatePath(`/payroll/${slip.period.id}`);
+  revalidatePath("/payslips");
+  revalidatePath(`/payslips/${slip.id}`);
+
+  return {
+    ok: settleNow
+      ? `Marked Paid (${formatMoney(cents)} via ${payout.method}) with proof uploaded.`
+      : `Payment recorded (${formatMoney(cents)} via ${payout.method}). Waiting for employee confirmation.`,
+  };
 }

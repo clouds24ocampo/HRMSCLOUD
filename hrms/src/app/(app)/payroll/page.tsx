@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 import { addDays, dayKey, keyOfDbDate } from "@/lib/time";
 import { getOrgSettings } from "@/lib/settings";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui";
@@ -89,7 +90,13 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
       />
 
       {/* Standing Pay Breakdown for Live / Current Cutoff */}
-      <StandingPay organizationId={me.organizationId} today={today} pick={standing} settings={settings} />
+      <StandingPay
+        organizationId={me.organizationId}
+        today={today}
+        pick={standing}
+        settings={settings}
+        canRecordPayment={can(me, "payslips.record_payment") || can(me, "payroll.manage")}
+      />
 
       {/* Mandated Benefits Deduction Status & One-Click Control Bar */}
       <MandatedBenefitsBar deductStatutory={settings.deductStatutory} />

@@ -8,6 +8,7 @@ import { formatDay, formatDuration, formatTime } from "@/lib/time";
 import { StampIcon } from "@/components/Icon";
 import { mapUrl } from "@/lib/locale";
 import { loadPersonDays } from "../actions";
+import { PayrollPaidControl, type LatestPayoutInfo } from "../MarkPaidModal";
 
 export type ActivityStampItem = {
   id: string;
@@ -54,18 +55,29 @@ export type PeriodPersonRow = {
   workedDays: number;
   punches: number;
   days: ActivityDayItem[]; // filled in when the row is opened
+  latestPayout: LatestPayoutInfo | null;
 };
 
 interface Props {
   periodId: string;
+  periodName: string;
+  today: string;
+  canRecordPayment: boolean;
   people: PeriodPersonRow[];
   timezone: string;
 }
 
 const VERB = { IN: "in", OUT: "out", PAUSE_START: "start", PAUSE_END: "end" } as const;
 
-export function PeriodPeopleTable({ periodId, people, timezone }: Props) {
-  const [filter, setFilter] = useState<"ALL" | "EMPLOYEE" | "SUBCONTRACTOR">("ALL");
+export function PeriodPeopleTable({
+  periodId,
+  periodName,
+  today,
+  canRecordPayment,
+  people,
+  timezone,
+}: Props) {
+  const [filter, setFilter] = useState<"ALL" | "EMPLOYEE" | "SUBCONTRACTOR" | "PENDING" | "PAID">("ALL");
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   // Day-by-day details are fetched the first time a row is opened, not sent for everyone with the page.
@@ -78,6 +90,8 @@ export function PeriodPeopleTable({ periodId, people, timezone }: Props) {
     return people.filter((p) => {
       if (filter === "EMPLOYEE" && p.isSubcontractor) return false;
       if (filter === "SUBCONTRACTOR" && !p.isSubcontractor) return false;
+      if (filter === "PENDING" && p.latestPayout?.status === "CONFIRMED") return false;
+      if (filter === "PAID" && p.latestPayout?.status !== "CONFIRMED") return false;
       if (!search.trim()) return true;
       const q = search.toLowerCase();
       return (
@@ -102,12 +116,50 @@ export function PeriodPeopleTable({ periodId, people, timezone }: Props) {
 
   const countEmployees = people.filter((p) => !p.isSubcontractor).length;
   const countSubcontractors = people.filter((p) => p.isSubcontractor).length;
+  const countPaid = people.filter((p) => p.latestPayout?.status === "CONFIRMED").length;
+  const countPending = people.length - countPaid;
 
   return (
     <div className="space-y-4">
+      {/* Payment Settlement Status Banner */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+          countPending === 0 && people.length > 0
+            ? "border-success/40 bg-success/10"
+            : "border-warning/40 bg-warning/10"
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-base" aria-hidden>{countPending === 0 && people.length > 0 ? "✅" : "💳"}</span>
+          <p className="font-bold text-ink">
+            Payment Status: {countPaid} of {people.length} Paid
+          </p>
+          {countPending === 0 && people.length > 0 ? (
+            <Badge tone="success">All Paid · 0 Pending</Badge>
+          ) : (
+            <Badge tone="warning">{countPending} Pending Payment</Badge>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          {countPending > 0 && (
+            <button
+              type="button"
+              onClick={() => setFilter(filter === "PENDING" ? "ALL" : "PENDING")}
+              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                filter === "PENDING"
+                  ? "border-warning bg-warning text-white"
+                  : "border-warning/50 bg-surface text-warning hover:bg-warning/10"
+              }`}
+            >
+              {filter === "PENDING" ? "Showing Pending Only (Show All)" : `Show ${countPending} Pending`}
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Controls Bar: Filter Tabs & Search */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex rounded-xl bg-bg p-1 border border-line">
+        <div className="flex flex-wrap rounded-xl bg-bg p-1 border border-line">
           <button
             type="button"
             onClick={() => setFilter("ALL")}
@@ -141,6 +193,28 @@ export function PeriodPeopleTable({ periodId, people, timezone }: Props) {
           >
             Subcontractors ({countSubcontractors})
           </button>
+          <button
+            type="button"
+            onClick={() => setFilter("PENDING")}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              filter === "PENDING"
+                ? "bg-surface text-warning shadow-sm ring-1 ring-warning/40"
+                : "text-muted hover:text-ink"
+            }`}
+          >
+            Pending ({countPending})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilter("PAID")}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              filter === "PAID"
+                ? "bg-surface text-success shadow-sm ring-1 ring-success/40"
+                : "text-muted hover:text-ink"
+            }`}
+          >
+            Paid ({countPaid})
+          </button>
         </div>
 
         <input
@@ -154,17 +228,18 @@ export function PeriodPeopleTable({ periodId, people, timezone }: Props) {
 
       {/* Main Table */}
       <Card className="overflow-x-auto p-0 shadow-sm">
-        <table className="w-full min-w-[56rem] text-sm">
+        <table className="w-full min-w-264 text-sm">
           <thead>
             <tr className="border-b border-line text-left text-xs uppercase tracking-wider text-muted">
-              <th className="px-4 py-3 font-semibold">Person / Staff</th>
-              <th className="px-3 py-3 text-center font-semibold">Engagement</th>
-              <th className="px-3 py-3 text-right font-semibold">Rate Per Day</th>
-              <th className="px-3 py-3 text-right font-semibold">Per Cut-Off (Gross)</th>
-              <th className="px-3 py-3 text-right font-semibold">Deductions</th>
-              <th className="px-3 py-3 text-right font-semibold">Expecting to Receive</th>
-              <th className="px-4 py-3 text-center font-semibold">Time Stamps</th>
-              <th className="px-4 py-3 text-right font-semibold"><span className="sr-only">Voucher</span></th>
+              <th className="w-56 px-4 py-3 font-semibold">Person / Staff</th>
+              <th className="w-28 px-3 py-3 text-center font-semibold">Engagement</th>
+              <th className="w-28 px-3 py-3 text-right font-semibold">Rate / Day</th>
+              <th className="w-32 px-3 py-3 text-right font-semibold">Gross</th>
+              <th className="w-28 px-3 py-3 text-right font-semibold">Deductions</th>
+              <th className="w-32 px-3 py-3 text-right font-semibold">Net Pay</th>
+              <th className="w-44 px-3 py-3 text-right font-semibold">Payment / Proof</th>
+              <th className="w-32 px-3 py-3 text-center font-semibold">Time Logs</th>
+              <th className="w-24 px-3 py-3 text-right font-semibold"><span className="sr-only">Voucher</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -175,10 +250,10 @@ export function PeriodPeopleTable({ periodId, people, timezone }: Props) {
 
               return (
                 <tr key={person.payslipId} className="group transition hover:bg-bg/40">
-                  <td colSpan={8} className="p-0">
-                    <div className="flex w-full min-w-[56rem] items-center divide-x divide-line/30">
+                  <td colSpan={9} className="p-0">
+                    <div className="flex w-full min-w-264 items-center divide-x divide-line/30">
                       {/* Person Details */}
-                      <div className="w-[16rem] shrink-0 px-4 py-3">
+                      <div className="w-56 shrink-0 px-4 py-3">
                         <p className="font-semibold text-ink leading-snug">{person.employeeName}</p>
                         <p className="text-xs text-muted font-mono">{person.employeeNo}</p>
                         {person.warnings.map((w) => (
@@ -187,35 +262,49 @@ export function PeriodPeopleTable({ periodId, people, timezone }: Props) {
                       </div>
 
                       {/* Engagement Role Badge */}
-                      <div className="w-[8rem] shrink-0 px-3 py-3 text-center">
+                      <div className="w-28 shrink-0 px-3 py-3 text-center">
                         <Badge tone={person.isSubcontractor ? "brand" : "neutral"}>
                           {person.engagementLabel}
                         </Badge>
                       </div>
 
                       {/* How Much Per Day */}
-                      <div className="w-[9rem] shrink-0 px-3 py-3 text-right tabular-nums text-xs">
+                      <div className="w-28 shrink-0 px-3 py-3 text-right tabular-nums text-xs">
                         <span className="font-semibold text-ink">{formatMoney(person.dailyRateCents)}</span>
                         <span className="block text-[11px] text-muted">/ day</span>
                       </div>
 
                       {/* How Much Per Cut-Off (Gross) */}
-                      <div className="w-[9rem] shrink-0 px-3 py-3 text-right tabular-nums text-xs font-semibold text-ink">
+                      <div className="w-32 shrink-0 px-3 py-3 text-right tabular-nums text-xs font-semibold text-ink">
                         {formatMoney(person.grossCents)}
                       </div>
 
                       {/* Deductions */}
-                      <div className="w-[8rem] shrink-0 px-3 py-3 text-right tabular-nums text-xs text-muted">
+                      <div className="w-28 shrink-0 px-3 py-3 text-right tabular-nums text-xs text-muted">
                         {person.deductionsCents > 0 ? `−${formatMoney(person.deductionsCents)}` : "₱0.00"}
                       </div>
 
                       {/* Expecting to Receive (Net Pay) */}
-                      <div className="w-[10rem] shrink-0 px-3 py-3 text-right tabular-nums text-sm font-bold text-success">
+                      <div className="w-32 shrink-0 px-3 py-3 text-right tabular-nums text-sm font-bold text-success">
                         {formatMoney(person.netCents)}
                       </div>
 
+                      {/* Payment / Mark Paid Button & Proof Link */}
+                      <div className="w-44 shrink-0 px-3 py-3 text-right">
+                        <PayrollPaidControl
+                          payslipId={person.payslipId}
+                          employeeName={person.employeeName}
+                          employeeNo={person.employeeNo}
+                          periodName={periodName}
+                          netCents={person.netCents}
+                          defaultDate={today}
+                          payout={person.latestPayout}
+                          canRecordPayment={canRecordPayment}
+                        />
+                      </div>
+
                       {/* Detailed Time Stamp Trigger */}
-                      <div className="w-[9rem] shrink-0 px-4 py-3 text-center">
+                      <div className="w-32 shrink-0 px-3 py-3 text-center">
                         <button
                           type="button"
                           onClick={() => toggleExpand(person)}
@@ -231,7 +320,7 @@ export function PeriodPeopleTable({ periodId, people, timezone }: Props) {
                       </div>
 
                       {/* Link to Payslip Voucher */}
-                      <div className="w-[7rem] shrink-0 px-4 py-3 text-right">
+                      <div className="w-24 shrink-0 px-3 py-3 text-right">
                         <Link
                           href={`/payslips/${person.payslipId}`}
                           className="font-semibold text-xs text-brand hover:underline inline-flex items-center gap-1"
@@ -263,7 +352,7 @@ export function PeriodPeopleTable({ periodId, people, timezone }: Props) {
                         ) : (
                           <div className="space-y-2">
                             <div className="overflow-x-auto rounded-xl border border-line bg-surface shadow-xs">
-                              <table className="w-full min-w-[50rem] text-xs">
+                              <table className="w-full min-w-200 text-xs">
                                 <thead>
                                   <tr className="border-b border-line bg-bg/40 text-left text-muted">
                                     <th className="px-3 py-2 font-semibold">Date & Day</th>
@@ -386,7 +475,7 @@ export function PeriodPeopleTable({ periodId, people, timezone }: Props) {
                                           <StampIcon value={s.icon} className="h-3.5 w-3.5 inline align-text-bottom" /> {s.name} ({VERB[s.type] ?? s.type})
                                         </span>
                                         {s.issue && <span className="text-danger font-semibold">(issue)</span>}
-                                        {s.source && <span className="rounded bg-line/60 px-1 py-0.2 text-[10px] text-muted">{s.source}</span>}
+                                        {s.source && <span className="rounded bg-line/60 px-1 py-0.5 text-[10px] text-muted">{s.source}</span>}
                                       </div>
                                       <div className="flex items-center gap-2 text-[11px]">
                                         {s.lat != null && s.lng != null ? (

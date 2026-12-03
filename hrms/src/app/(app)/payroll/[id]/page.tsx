@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 import { formatMoney } from "@/lib/money";
 import { PAYROLL_KIND_LABEL, PAYROLL_STATUS } from "@/lib/labels";
 import { formatDay, keyOfDbDate, dayKey } from "@/lib/time";
@@ -83,6 +84,20 @@ export default async function PeriodPage({
           employerCostCents: true,
           taxWithheldCents: true,
           inputs: true,
+          payouts: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: {
+              id: true,
+              status: true,
+              amountCents: true,
+              method: true,
+              reference: true,
+              paidOn: true,
+              proofKey: true,
+              proofName: true,
+            },
+          },
         },
       },
       adjustments: {
@@ -185,6 +200,7 @@ export default async function PeriodPage({
       s.inputs,
     );
     const rawDays = activityMap.get(s.employeeId) ?? [];
+    const latest = s.payouts[0] ?? null;
 
     return {
       payslipId: s.id,
@@ -203,8 +219,22 @@ export default async function PeriodPage({
       workedDays: workedDayCount(rawDays),
       punches: punchCount(rawDays),
       days: [], // the day-by-day details load when someone opens this person's row (they were 4 MB for 60 people)
+      latestPayout: latest
+        ? {
+            id: latest.id,
+            status: latest.status,
+            amountCents: latest.amountCents,
+            method: latest.method,
+            reference: latest.reference,
+            paidOn: keyOfDbDate(latest.paidOn),
+            hasProof: !!latest.proofKey,
+            proofName: latest.proofName,
+          }
+        : null,
     };
   });
+
+  const canRecordPayment = can(me, "payslips.record_payment") || can(me, "payroll.manage");
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -372,6 +402,9 @@ export default async function PeriodPage({
             </div>
             <PeriodPeopleTable
               periodId={p.id}
+              periodName={p.name}
+              today={today}
+              canRecordPayment={canRecordPayment}
               people={peopleRows}
               timezone={settings.timezone}
             />

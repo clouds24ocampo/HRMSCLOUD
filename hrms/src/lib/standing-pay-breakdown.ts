@@ -15,6 +15,17 @@ export type StandingLineItem = {
   detail: string | null;
 };
 
+export type StandingPayoutInfo = {
+  id: string;
+  status: "WAITING" | "CONFIRMED" | "DISPUTED";
+  amountCents: number;
+  method: string;
+  reference: string | null;
+  paidOn: string;
+  hasProof: boolean;
+  proofName: string | null;
+};
+
 export type StandingEmployeeSlip = {
   payslipId: string | null;
   employeeId: string;
@@ -29,6 +40,7 @@ export type StandingEmployeeSlip = {
   taxWithheldCents: number;
   mandatoryEeCents: number;
   payoutStatus: "CONFIRMED" | "WAITING" | "DISPUTED" | "UNPAID";
+  latestPayout?: StandingPayoutInfo | null;
   lines: StandingLineItem[];
 };
 

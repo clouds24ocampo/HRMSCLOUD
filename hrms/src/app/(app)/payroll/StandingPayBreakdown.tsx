@@ -8,6 +8,7 @@ import {
   buildStandingPayBreakdown,
   type StandingEmployeeSlip,
 } from "@/lib/standing-pay-breakdown";
+import { PayrollPaidControl } from "./MarkPaidModal";
 
 type PanelKey = "gross" | "deductions" | "net" | null;
 
@@ -16,6 +17,8 @@ type Props = {
   periodName: string;
   startDate: string;
   endDate: string;
+  today: string;
+  canRecordPayment: boolean;
   slips: StandingEmployeeSlip[];
 };
 
@@ -34,6 +37,8 @@ export function StandingPayBreakdown({
   periodName,
   startDate,
   endDate,
+  today,
+  canRecordPayment,
   slips,
 }: Props) {
   const [active, setActive] = useState<PanelKey>(null);
@@ -546,7 +551,21 @@ export function StandingPayBreakdown({
                               {pct}%
                             </td>
                             <td className="px-3 py-2.5 text-center">
-                              <Badge tone={badge.tone}>{badge.label}</Badge>
+                              {s.payslipId ? (
+                                <PayrollPaidControl
+                                  payslipId={s.payslipId}
+                                  employeeName={s.employeeName}
+                                  employeeNo={s.employeeNo}
+                                  periodName={periodName}
+                                  netCents={s.netCents}
+                                  defaultDate={today}
+                                  payout={s.latestPayout ?? null}
+                                  canRecordPayment={canRecordPayment}
+                                  compact
+                                />
+                              ) : (
+                                <Badge tone={badge.tone}>{badge.label}</Badge>
+                              )}
                             </td>
                             <td className="px-3 py-2.5 text-right whitespace-nowrap">
                               <div className="flex justify-end gap-2">

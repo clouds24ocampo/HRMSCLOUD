@@ -8,6 +8,7 @@ import { Badge, Card } from "@/components/ui";
 import { StandingPayBreakdown } from "./StandingPayBreakdown";
 import { StandingPaySelector } from "./StandingPaySelector";
 import { StandingDays } from "./StandingDays";
+import { PayrollPaidControl, type LatestPayoutInfo } from "./MarkPaidModal";
 import type { StandingEmployeeSlip } from "@/lib/standing-pay-breakdown";
 
 const short = (d: Date) => formatDay(keyOfDbDate(d), { month: "short", day: "numeric" });
@@ -15,7 +16,19 @@ type Settings = { timezone: string; graceMinutes: number; daysPerYear: number; h
 
 // Everyone, what they are owed for one cut-off not yet paid out, and under each person every day's time stamps and pay.
 // Opens on the next pay day. Amounts are the payroll's own payslips; the per-day pay uses the same rule as the payroll.
-export async function StandingPay({ organizationId, today, pick, settings }: { organizationId: string; today: string; pick?: string; settings: Settings }) {
+export async function StandingPay({
+  organizationId,
+  today,
+  pick,
+  settings,
+  canRecordPayment = false,
+}: {
+  organizationId: string;
+  today: string;
+  pick?: string;
+  settings: Settings;
+  canRecordPayment?: boolean;
+}) {
   const periods = await prisma.payrollPeriod.findMany({
     where: { organizationId, kind: "REGULAR", OR: [{ status: { not: "FINALIZED" } }, { payDate: { gte: dbDate(today) } }] },
     orderBy: { payDate: "asc" },
@@ -45,7 +58,20 @@ export async function StandingPay({ organizationId, today, pick, settings }: { o
           orderBy: { sortOrder: "asc" },
           select: { id: true, kind: true, code: true, label: true, amountCents: true, detail: true },
         },
-        payouts: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true } },
+        payouts: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            status: true,
+            amountCents: true,
+            method: true,
+            reference: true,
+            paidOn: true,
+            proofKey: true,
+            proofName: true,
+          },
+        },
       },
     }),
   ]);
@@ -53,6 +79,33 @@ export async function StandingPay({ organizationId, today, pick, settings }: { o
   const byEmp = new Map(slips.map((s) => [s.employeeId, s]));
   const empById = new Map(people.map((p) => [p.id, p]));
   const seenEmpIds = new Set<string>();
+  const toPayoutInfo = (
+    p:
+      | {
+          id: string;
+          status: "WAITING" | "CONFIRMED" | "DISPUTED";
+          amountCents: number;
+          method: string;
+          reference: string | null;
+          paidOn: Date;
+          proofKey: string | null;
+          proofName: string | null;
+        }
+      | undefined
+  ): LatestPayoutInfo | null =>
+    p
+      ? {
+          id: p.id,
+          status: p.status,
+          amountCents: p.amountCents,
+          method: p.method,
+          reference: p.reference,
+          paidOn: keyOfDbDate(p.paidOn),
+          hasProof: !!p.proofKey,
+          proofName: p.proofName,
+        }
+      : null;
+
   const breakdownSlips: StandingEmployeeSlip[] = people.map((e) => {
     seenEmpIds.add(e.id);
     const s = byEmp.get(e.id);
@@ -71,6 +124,7 @@ export async function StandingPay({ organizationId, today, pick, settings }: { o
       taxWithheldCents: s?.taxWithheldCents ?? 0,
       mandatoryEeCents: s?.mandatoryEeCents ?? 0,
       payoutStatus: out?.status ?? "UNPAID",
+      latestPayout: toPayoutInfo(out),
       lines: s?.lines ?? [],
     };
   });
@@ -93,9 +147,12 @@ export async function StandingPay({ organizationId, today, pick, settings }: { o
       taxWithheldCents: s.taxWithheldCents,
       mandatoryEeCents: s.mandatoryEeCents,
       payoutStatus: out?.status ?? "UNPAID",
+      latestPayout: toPayoutInfo(out),
       lines: s.lines,
     });
   }
+  const paidPeopleCount = slips.filter((s) => s.payouts[0]?.status === "CONFIRMED").length;
+  const pendingPeopleCount = slips.length - paidPeopleCount;
   const live = period.status !== "FINALIZED" && !period.calculatedById;
   const tz = settings.timezone;
 
@@ -128,45 +185,86 @@ export async function StandingPay({ organizationId, today, pick, settings }: { o
         periodName={period.name}
         startDate={keyOfDbDate(period.startDate)}
         endDate={keyOfDbDate(period.endDate)}
+        today={today}
+        canRecordPayment={canRecordPayment}
         slips={breakdownSlips}
       />
+
+      {slips.length > 0 && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+            pendingPeopleCount === 0
+              ? "border-success/40 bg-success/10"
+              : "border-warning/40 bg-warning/10"
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-ink">
+              Payroll Disbursement: {paidPeopleCount} / {slips.length} Paid
+            </span>
+            {pendingPeopleCount === 0 ? (
+              <Badge tone="success">All Paid · 0 Pending</Badge>
+            ) : (
+              <Badge tone="warning">{pendingPeopleCount} Pending Payment</Badge>
+            )}
+          </div>
+          <span className="text-[11px] text-muted">
+            Click <strong>Mark Paid</strong> beside any person to upload Bank, Cash, or E-Wallet proof.
+          </span>
+        </div>
+      )}
 
       <ul className="space-y-2" aria-label="Employees">
         {people.map((e) => {
           const s = byEmp.get(e.id);
           const a = (s?.inputs as { attendance?: Attendance } | null)?.attendance;
-          const out = s?.payouts[0];
+          const out = toPayoutInfo(s?.payouts[0]);
           const days = activity.get(e.id) ?? [];
           const flags = days.reduce((n, d) => n + (d.lateMinutes ? 1 : 0) + (d.noLocation ? 1 : 0) + (d.systemTimeout ? 1 : 0) + (d.status === "ABSENT" ? 1 : 0), 0);
           return (
             <li key={e.id} className="rounded-xl border border-line">
-              <details>
-                <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2.5 marker:hidden">
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{e.lastName}, {e.firstName}</span>
-                    <span className="block truncate text-xs text-muted">
-                      {e.employeeNo}{e.department ? ` · ${e.department.name}` : ""} · {days.filter((d) => d.stamps.length).length} day{days.filter((d) => d.stamps.length).length === 1 ? "" : "s"} logged{a ? ` · ${formatDuration(regularMinutesOf(a)) || "0m"} paid` : ""}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                <details className="min-w-0 flex-1">
+                  <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 marker:hidden">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{e.lastName}, {e.firstName}</span>
+                      <span className="block truncate text-xs text-muted">
+                        {e.employeeNo}{e.department ? ` · ${e.department.name}` : ""} · {days.filter((d) => d.stamps.length).length} day{days.filter((d) => d.stamps.length).length === 1 ? "" : "s"} logged{a ? ` · ${formatDuration(regularMinutesOf(a)) || "0m"} paid` : ""}
+                      </span>
                     </span>
-                  </span>
-                  <span className="flex items-center gap-2">
-                    {flags > 0 && <Badge tone="warning">{flags} flag{flags === 1 ? "" : "s"}</Badge>}
-                    {out && <Badge tone={out.status === "CONFIRMED" ? "success" : out.status === "DISPUTED" ? "danger" : "warning"}>{out.status === "CONFIRMED" ? "Paid" : out.status === "DISPUTED" ? "Problem" : "Paid, waiting"}</Badge>}
-                    <span className={`text-right font-bold tabular-nums ${s && s.netCents < 0 ? "text-danger" : ""}`}>{s ? formatMoney(s.netCents) : "—"}</span>
-                  </span>
-                </summary>
-                <div className="space-y-3 border-t border-line p-3">
-                  {s ? (
-                    <p className="text-sm">
-                      Gross {formatMoney(s.grossCents)} · deductions {formatMoney(s.deductionsCents)} · net <span className="font-semibold">{formatMoney(s.netCents)}</span> ·{" "}
-                      <Link href={`/payslips/${s.id}`} className="font-semibold text-brand hover:underline">Payslip</Link> ·{" "}
-                      <Link href={`/dtr?employee=${e.id}&from=${keyOfDbDate(period.startDate)}&to=${keyOfDbDate(period.endDate)}`} className="font-semibold text-brand hover:underline">DTR</Link>
-                    </p>
-                  ) : (
-                    <p className="text-sm text-muted">Not in this payroll: <Link href={`/employees/${e.id}`} className="text-brand hover:underline">set a pay rate</Link> or calculate it.</p>
-                  )}
-                  {days.length === 0 ? <p className="text-sm text-muted">No time stamps in this cut-off.</p> : <StandingDays periodId={period.id} employeeId={e.id} tz={tz} />}
-                </div>
-              </details>
+                    <span className="flex items-center gap-2">
+                      {flags > 0 && <Badge tone="warning">{flags} flag{flags === 1 ? "" : "s"}</Badge>}
+                      <span className={`text-right font-bold tabular-nums ${s && s.netCents < 0 ? "text-danger" : ""}`}>{s ? formatMoney(s.netCents) : "—"}</span>
+                    </span>
+                  </summary>
+                  <div className="mt-3 space-y-3 border-t border-line pt-3">
+                    {s ? (
+                      <p className="text-sm">
+                        Gross {formatMoney(s.grossCents)} · deductions {formatMoney(s.deductionsCents)} · net <span className="font-semibold">{formatMoney(s.netCents)}</span> ·{" "}
+                        <Link href={`/payslips/${s.id}`} className="font-semibold text-brand hover:underline">Payslip</Link> ·{" "}
+                        <Link href={`/dtr?employee=${e.id}&from=${keyOfDbDate(period.startDate)}&to=${keyOfDbDate(period.endDate)}`} className="font-semibold text-brand hover:underline">DTR</Link>
+                      </p>
+                    ) : (
+                      <p className="text-sm text-muted">Not in this payroll: <Link href={`/employees/${e.id}`} className="text-brand hover:underline">set a pay rate</Link> or calculate it.</p>
+                    )}
+                    {days.length === 0 ? <p className="text-sm text-muted">No time stamps in this cut-off.</p> : <StandingDays periodId={period.id} employeeId={e.id} tz={tz} />}
+                  </div>
+                </details>
+                {s && (
+                  <div className="shrink-0 self-start pt-0.5">
+                    <PayrollPaidControl
+                      payslipId={s.id}
+                      employeeName={`${e.lastName}, ${e.firstName}`}
+                      employeeNo={e.employeeNo}
+                      periodName={period.name}
+                      netCents={s.netCents}
+                      defaultDate={today}
+                      payout={out}
+                      canRecordPayment={canRecordPayment}
+                    />
+                  </div>
+                )}
+              </div>
             </li>
           );
         })}
