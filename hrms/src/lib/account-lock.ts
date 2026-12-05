@@ -9,6 +9,10 @@ export const TRIES_PER_ROUND = 3;
 export const LOCK_MINUTES = [6, 12] as const;
 export const LOCKED_BY_ADMIN = "This account is locked after too many wrong passwords. Ask your administrator to unlock it.";
 
+// What a stranger at a sign-in form sees. Same words for a real account at any lock level and for a name that does not exist,
+// so the form cannot be used to find out who has an account.
+export const ANON_LOCKED = "Too many wrong passwords. Try again later, or ask your administrator.";
+
 export type LockFields = { failedLogins: number; lockLevel: number; lockedUntil: Date | null; lockedAt: Date | null };
 
 /** The message to show while the account is locked, or null when a password may be tried. */
@@ -20,6 +24,9 @@ export function lockMessage(u: Pick<LockFields, "lockedUntil" | "lockedAt">, now
   }
   return null;
 }
+
+/** For anonymous sign-in forms: the generic lock message, or null when a password may be tried. */
+export const anonLockMessage = (u: Pick<LockFields, "lockedUntil" | "lockedAt">, now = new Date()): string | null => (lockMessage(u, now) ? ANON_LOCKED : null);
 
 /** What the account looks like after one more wrong password. Pure, so it can be tested without a database. */
 export function afterWrongPassword(u: LockFields, now = new Date()): LockFields {
@@ -41,7 +48,7 @@ export async function recordWrongPassword(userId: string) {
     if (!u) return;
     const next = afterWrongPassword(u);
     await tx.user.update({ where: { id: userId }, data: next });
-    if (next.lockedAt) await tx.session.deleteMany({ where: { userId } }); // locked out: signed out everywhere
+    // Sessions stay: strangers can trigger a lock with guesses, and must not be able to sign the real owner out.
   });
 }
 

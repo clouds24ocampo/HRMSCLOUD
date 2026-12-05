@@ -52,7 +52,7 @@ describe("account lock in the database", () => {
     s = await state();
     expect(s.lockedAt).not.toBeNull();
     expect(lockMessage(s)).toBe(LOCKED_BY_ADMIN);
-    expect(await prisma.session.count({ where: { userId } })).toBe(0); // signed out everywhere
+    expect(await prisma.session.count({ where: { userId } })).toBe(1); // a stranger's guesses must not sign the owner out
 
     await unlockAccount(userId);
     expect(lockMessage(await state())).toBeNull();

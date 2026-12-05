@@ -8,8 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { createSession, deleteSession } from "@/lib/session";
 import { isCookieSecure, SESSION_COOKIE } from "@/lib/auth";
-import { isLimited, LOGIN_LOCKED, LOGIN_MAX_TRIES, recordHit, recordLoginFailure } from "@/lib/rate-limit";
-import { clearWrongPasswords, lockMessage, recordWrongPassword } from "@/lib/account-lock";
+import { isLimited, LOGIN_MAX_TRIES, recordHit, recordLoginFailure } from "@/lib/rate-limit";
+import { ANON_LOCKED, anonLockMessage, clearWrongPasswords, recordWrongPassword } from "@/lib/account-lock";
 import { extractClientIp } from "@/lib/security-guard";
 import { DB_DOWN_MESSAGE, isDbDown } from "@/lib/db-health";
 import type { FormState } from "@/app/login/actions";
@@ -50,7 +50,7 @@ async function inner(_: FormState, form: FormData): Promise<FormState> {
   const user = await prisma.user.findUnique({ where: { email }, include: { role: { select: { key: true } } } });
   // Only an applicant account is locked here; a staff account is never locked from this page. Other names get 3 tries in memory.
   const applicant = user?.role.key === "APPLICANT" ? user : null;
-  const locked = applicant ? lockMessage(applicant) : isLimited(accountKey, LOGIN_MAX_TRIES) ? LOGIN_LOCKED : null;
+  const locked = applicant ? anonLockMessage(applicant) : isLimited(accountKey, LOGIN_MAX_TRIES) ? ANON_LOCKED : null;
   if (locked) return { error: locked };
   const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   // Staff accounts are refused here without a hint that they exist: the staff sign-in is the place for them.

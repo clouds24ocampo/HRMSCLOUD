@@ -8,7 +8,7 @@ import { getClockInfo } from "@/lib/clock";
 import { requestEvidence } from "@/lib/device";
 import { DB_DOWN_MESSAGE, isDbDown } from "@/lib/db-health";
 import { isLimited, LOGIN_MAX_TRIES, recordHit, recordLoginFailure } from "@/lib/rate-limit";
-import { clearWrongPasswords, lockMessage, recordWrongPassword } from "@/lib/account-lock";
+import { ANON_LOCKED, anonLockMessage, clearWrongPasswords, recordWrongPassword } from "@/lib/account-lock";
 import { getOrgSettings } from "@/lib/settings";
 import { applyStamp, parseStampInput, type ClockResult, type StampInput } from "@/lib/stamp";
 
@@ -38,7 +38,7 @@ async function verify(idNo: unknown, password: unknown) {
     take: 5,
   });
   // An ID that matches an account is locked on that account; an ID that matches nothing gets the same 3 tries in memory.
-  const locked = candidates.length ? candidates.map((c) => lockMessage(c.user!)).find(Boolean) : isLimited(idKey, LOGIN_MAX_TRIES) ? "Too many wrong attempts. Try again in 6 minutes." : null;
+  const locked = candidates.length ? candidates.map((c) => anonLockMessage(c.user!)).find(Boolean) : isLimited(idKey, LOGIN_MAX_TRIES) ? ANON_LOCKED : null;
   if (locked) return { error: locked } as const;
   const checks = await Promise.all((candidates.length ? candidates : [null]).map(async (c) => ({ c, ok: await bcrypt.compare(password, c?.user?.passwordHash ?? DUMMY_HASH) })));
   const hits = checks.filter((x) => x.ok && x.c);

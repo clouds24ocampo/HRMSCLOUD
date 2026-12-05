@@ -7,8 +7,8 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { createSession, deleteSession } from "@/lib/session";
 import { isCookieSecure, SESSION_COOKIE } from "@/lib/auth";
-import { isLimited, LOGIN_LOCKED, LOGIN_MAX_TRIES, recordHit, recordLoginFailure } from "@/lib/rate-limit";
-import { clearWrongPasswords, lockMessage, recordWrongPassword } from "@/lib/account-lock";
+import { isLimited, LOGIN_MAX_TRIES, recordHit, recordLoginFailure } from "@/lib/rate-limit";
+import { ANON_LOCKED, anonLockMessage, clearWrongPasswords, recordWrongPassword } from "@/lib/account-lock";
 import { findLoginUser } from "@/lib/login-user";
 import { homeFor } from "@/lib/roles";
 import { DB_DOWN_MESSAGE, isDbDown } from "@/lib/db-health";
@@ -59,7 +59,7 @@ async function loginInner(_: FormState, form: FormData): Promise<FormState> {
   const accountKey = `login:${user?.id ?? email}`;
   // A real account is locked in the database (3 tries, 6 minutes, 3 tries, 12 minutes, then until an administrator unlocks it).
   // A name that matches no account gets the same 3 tries, kept in memory.
-  const locked = user ? lockMessage(user) : isLimited(accountKey, LOGIN_MAX_TRIES) ? LOGIN_LOCKED : null;
+  const locked = user ? anonLockMessage(user) : isLimited(accountKey, LOGIN_MAX_TRIES) ? ANON_LOCKED : null;
   if (locked) return { error: locked };
   if (ipKey && isLimited(ipKey, 25)) return { error: "Too many login attempts from this network. Try again in 15 minutes." };
 
