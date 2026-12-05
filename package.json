@@ -14,7 +14,7 @@
     "db:seed": "npm run db:seed --prefix hrms"
   },
   "dependencies": {
-    "animejs": "^4.5.0"
+    "animejs": "^5.0.0"
   },
   "devDependencies": {
     "vitest": "^5.1.2"
