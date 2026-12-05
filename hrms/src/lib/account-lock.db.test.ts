@@ -15,7 +15,7 @@ const wrong = async (n: number) => {
 };
 
 beforeAll(async () => {
-  const role = await prisma.role.findFirstOrThrow({ where: { key: "EMPLOYEE" } });
+  const role = await prisma.role.upsert({ where: { key: "EMPLOYEE" }, update: {}, create: { key: "EMPLOYEE", name: "Employee" } }); // a fresh CI database has no seeded roles
   const org = await prisma.organization.create({ data: { name: `Lock ${stamp}`, categoryKey: "bpo-it", industryKey: "bpo", sizeKey: "small" } });
   orgId = org.id;
   hash = await bcrypt.hash("right-password-123", 4);
