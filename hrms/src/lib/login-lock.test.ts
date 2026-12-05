@@ -43,7 +43,7 @@ describe("password lockout: 3 wrong tries, then 6 minutes", () => {
 
 import { afterWrongPassword, lockMessage, LOCKED_BY_ADMIN, type LockFields } from "@/lib/account-lock";
 
-describe("account lock policy: 3 tries, 6 minutes, 3 tries, 12 minutes, then an administrator", () => {
+describe("account lock policy: 3 tries, 6 minutes, 3 tries, 12 minutes, then 30 minutes each round", () => {
   const now = new Date("2026-12-05T10:00:00Z");
   const clean: LockFields = { failedLogins: 0, lockLevel: 0, lockedUntil: null, lockedAt: null };
   const wrong = (u: LockFields, times: number) => Array.from({ length: times }).reduce<LockFields>((acc) => afterWrongPassword(acc, now), u);
@@ -67,9 +67,17 @@ describe("account lock policy: 3 tries, 6 minutes, 3 tries, 12 minutes, then an 
     expect(u.lockedAt).toBeNull();
   });
 
-  it("three more after that lock the account until an administrator opens it", () => {
+  it("three more after that lock for 30 minutes, and every round after that is 30 minutes too", () => {
     const u = wrong({ ...wrong(clean, 6), lockedUntil: null }, 3);
-    expect(u.lockedAt).toEqual(now);
-    expect(lockMessage(u, new Date(now.getTime() + 365 * 86_400_000))).toBe(LOCKED_BY_ADMIN); // time does not open it
+    expect(u.lockedUntil).toEqual(new Date(now.getTime() + 30 * 60_000));
+    expect(u.lockedAt).toBeNull();
+    const later = wrong({ ...u, lockedUntil: null }, 3);
+    expect(later.lockLevel).toBe(4);
+    expect(later.lockedUntil).toEqual(new Date(now.getTime() + 30 * 60_000));
+    expect(lockMessage(u, new Date(now.getTime() + 30 * 60_000 + 1))).toBeNull(); // it always opens by itself
+  });
+
+  it("an account an administrator locked by hand stays locked until unlocked", () => {
+    expect(lockMessage({ lockedUntil: null, lockedAt: now }, new Date(now.getTime() + 365 * 86_400_000))).toBe(LOCKED_BY_ADMIN);
   });
 });

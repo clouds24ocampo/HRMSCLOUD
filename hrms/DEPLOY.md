@@ -26,7 +26,7 @@ Two scripts in `hrms/deploy/` (run them on the VPS):
 - `deploy/backup.sh` writes a compressed database dump and a copy of the uploaded files, checks that they open, and keeps the newest 14. Add it to cron (`15 2 * * * bash ~/HRMSCLOUD/hrms/deploy/backup.sh >> /var/log/hrms-backup.log 2>&1`) and copy `~/hrms-backups` to another machine. Test a restore once: `gunzip -c db-<time>.sql.gz | docker compose -f docker-compose.prod.yml --env-file .env.production exec -T db psql -U hrms hrms` on a spare database.
 
 ## Wrong passwords and locked accounts
-3 wrong passwords lock the account for 6 minutes. 3 more lock it for 12 minutes. 3 more lock it until an administrator opens it (Users, open the person, Unlock). The count is kept in the database, so it survives restarts. Anyone who can guess an email can lock that person out on purpose, so keep at least two administrators. If every administrator is locked out, run on the server:
+3 wrong passwords lock the account for 6 minutes. 3 more lock it for 12 minutes. 3 more lock it for 30 minutes, and every further 3 wrong passwords lock it for another 30 minutes. No lock is permanent: each one opens by itself, and an administrator can open it sooner (Users, open the person, Unlock). The count is kept in the database, so it survives restarts. Anyone who can guess an email can lock that person out for a while on purpose, so keep at least two administrators. To open an account at once from the server, run:
 `docker compose -f docker-compose.prod.yml --env-file .env.production exec app node scripts/unlock-user.mjs someone@example.com`
 
 ## Shared server: nginx already owns ports 80/443

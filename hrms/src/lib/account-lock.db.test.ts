@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { checkPassword, clearWrongPasswords, lockMessage, LOCKED_BY_ADMIN, recordWrongPassword, unlockAccount } from "@/lib/account-lock";
+import { checkPassword, clearWrongPasswords, lockMessage, recordWrongPassword, unlockAccount } from "@/lib/account-lock";
 import bcrypt from "bcryptjs";
 
 // Runs against the real database: nine wrong passwords in a row, with the waits skipped by editing the saved lock time.
@@ -29,7 +29,7 @@ afterAll(async () => {
 });
 
 describe("account lock in the database", () => {
-  it("3 wrong: 6 minutes. 3 more: 12 minutes. 3 more: until an administrator unlocks.", async () => {
+  it("3 wrong: 6 minutes. 3 more: 12 minutes. 3 more: 30 minutes, and it always opens by itself.", async () => {
     await wrong(3);
     let s = await state();
     expect(s.lockLevel).toBe(1);
@@ -50,8 +50,9 @@ describe("account lock in the database", () => {
     await prisma.session.create({ data: { userId, tokenHash: `lock-${stamp}`, expiresAt: new Date(Date.now() + 3_600_000) } });
     await wrong(3);
     s = await state();
-    expect(s.lockedAt).not.toBeNull();
-    expect(lockMessage(s)).toBe(LOCKED_BY_ADMIN);
+    expect(s.lockedAt).toBeNull();
+    expect(s.lockLevel).toBe(3);
+    expect(s.lockedUntil!.getTime() - Date.now()).toBeGreaterThan(29 * 60_000);
     expect(await prisma.session.count({ where: { userId } })).toBe(1); // a stranger's guesses must not sign the owner out
 
     await unlockAccount(userId);
@@ -68,10 +69,10 @@ describe("account lock in the database", () => {
 
   it("a lock caused by guesses made while signed in signs that account out everywhere", async () => {
     await unlockAccount(userId);
-    await prisma.user.update({ where: { id: userId }, data: { lockLevel: 2, failedLogins: 2 } }); // one more wrong try reaches the admin lock
+    await prisma.user.update({ where: { id: userId }, data: { lockLevel: 2, failedLogins: 2 } }); // one more wrong try starts the next lock
     await prisma.session.create({ data: { userId, tokenHash: `lock2-${stamp}`, expiresAt: new Date(Date.now() + 3_600_000) } });
     expect(await checkPassword(userId, hash, "wrong-password-xyz")).toEqual({ error: "Wrong password." });
-    expect((await state()).lockedAt).not.toBeNull();
+    expect((await state()).lockLevel).toBe(3);
     expect(await prisma.session.count({ where: { userId } })).toBe(0);
   });
 

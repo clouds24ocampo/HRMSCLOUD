@@ -4,9 +4,10 @@ import { prisma } from "@/lib/prisma";
 // Wrong-password policy, kept on the account so it survives restarts and holds on every server:
 //   3 wrong tries  -> locked 6 minutes
 //   3 more         -> locked 12 minutes
-//   3 more         -> locked until an administrator unlocks it
+//   3 more         -> locked 30 minutes, and every further 3 wrong tries lock another 30 minutes
+// Never locked for good: a stranger who only knows an email must not be able to lock the real owner out until someone intervenes.
 export const TRIES_PER_ROUND = 3;
-export const LOCK_MINUTES = [6, 12] as const;
+export const LOCK_MINUTES = [6, 12, 30] as const;
 export const LOCKED_BY_ADMIN = "This account is locked after too many wrong passwords. Ask your administrator to unlock it.";
 
 // What a stranger at a sign-in form sees. Same words for a real account at any lock level and for a name that does not exist,
@@ -33,10 +34,8 @@ export function afterWrongPassword(u: LockFields, now = new Date()): LockFields 
   const failedLogins = u.failedLogins + 1;
   if (failedLogins < TRIES_PER_ROUND) return { ...u, failedLogins };
   const lockLevel = u.lockLevel + 1;
-  const minutes = LOCK_MINUTES[lockLevel - 1];
-  return minutes
-    ? { failedLogins: 0, lockLevel, lockedUntil: new Date(now.getTime() + minutes * 60_000), lockedAt: null }
-    : { failedLogins: 0, lockLevel, lockedUntil: null, lockedAt: now };
+  const minutes = LOCK_MINUTES[Math.min(lockLevel, LOCK_MINUTES.length) - 1];
+  return { failedLogins: 0, lockLevel, lockedUntil: new Date(now.getTime() + minutes * 60_000), lockedAt: null };
 }
 
 const LOCK_SELECT = { failedLogins: true, lockLevel: true, lockedUntil: true, lockedAt: true } as const;
@@ -49,7 +48,7 @@ export async function recordWrongPassword(userId: string, revokeSessions = false
     if (!u) return;
     const next = afterWrongPassword(u);
     await tx.user.update({ where: { id: userId }, data: next });
-    if (next.lockedAt && revokeSessions) await tx.session.deleteMany({ where: { userId } }); // locked while signed in: signed out everywhere
+    if (revokeSessions && next.lockLevel > u.lockLevel) await tx.session.deleteMany({ where: { userId } }); // locked while signed in: signed out everywhere
   });
 }
 
