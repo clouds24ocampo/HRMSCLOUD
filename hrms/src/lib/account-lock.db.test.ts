@@ -66,6 +66,15 @@ describe("account lock in the database", () => {
     expect(await state()).toMatchObject({ failedLogins: 0, lockLevel: 0 });
   });
 
+  it("a lock caused by guesses made while signed in signs that account out everywhere", async () => {
+    await unlockAccount(userId);
+    await prisma.user.update({ where: { id: userId }, data: { lockLevel: 2, failedLogins: 2 } }); // one more wrong try reaches the admin lock
+    await prisma.session.create({ data: { userId, tokenHash: `lock2-${stamp}`, expiresAt: new Date(Date.now() + 3_600_000) } });
+    expect(await checkPassword(userId, hash, "wrong-password-xyz")).toEqual({ error: "Wrong password." });
+    expect((await state()).lockedAt).not.toBeNull();
+    expect(await prisma.session.count({ where: { userId } })).toBe(0);
+  });
+
   it("three wrong tries at once are all counted", async () => {
     await unlockAccount(userId);
     await Promise.all(Array.from({ length: 3 }, () => recordWrongPassword(userId)));

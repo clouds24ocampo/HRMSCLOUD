@@ -41,14 +41,15 @@ export function afterWrongPassword(u: LockFields, now = new Date()): LockFields 
 
 const LOCK_SELECT = { failedLogins: true, lockLevel: true, lockedUntil: true, lockedAt: true } as const;
 
-export async function recordWrongPassword(userId: string) {
+// revokeSessions: only for guesses made while signed in (a stolen session guessing the password). A stranger at a sign-in form must not be able to sign the owner out.
+export async function recordWrongPassword(userId: string, revokeSessions = false) {
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"account-lock:" + userId}))`; // two guesses at once count as two
     const u = await tx.user.findUnique({ where: { id: userId }, select: LOCK_SELECT });
     if (!u) return;
     const next = afterWrongPassword(u);
     await tx.user.update({ where: { id: userId }, data: next });
-    // Sessions stay: strangers can trigger a lock with guesses, and must not be able to sign the real owner out.
+    if (next.lockedAt && revokeSessions) await tx.session.deleteMany({ where: { userId } }); // locked while signed in: signed out everywhere
   });
 }
 
@@ -71,7 +72,7 @@ export async function checkPassword(userId: string, passwordHash: string, passwo
   const locked = u && lockMessage(u);
   if (locked) return { error: locked };
   if (!(await bcrypt.compare(password, passwordHash))) {
-    await recordWrongPassword(userId);
+    await recordWrongPassword(userId, true);
     return { error: "Wrong password." };
   }
   await clearWrongPasswords(userId);
