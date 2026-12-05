@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isSameOriginRequest, isSuspiciousProbePath } from "@/lib/security-guard";
+import { buildCsp, newNonce } from "@/lib/csp";
 
 // Pages anyone may open. Signed-in users are sent to the dashboard by redirectIfSignedIn() in the page itself:
 // a cookie alone may be stale (expired, or revoked by a password change), and redirecting on it would loop.
@@ -12,6 +13,18 @@ const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 // Edge request firewall + optimistic session redirect. Authoritative auth & RBAC checks still run in requireUser() / requirePerm().
 export function proxy(req: NextRequest) {
+  // One nonce per request: Next.js reads it from the request headers and stamps its own scripts with it.
+  const nonce = newNonce();
+  const csp = buildCsp(nonce, process.env.NODE_ENV !== "production");
+  const headers = new Headers(req.headers);
+  headers.set("x-nonce", nonce);
+  headers.set("Content-Security-Policy", csp);
+  const res = route(req, () => NextResponse.next({ request: { headers } }));
+  res.headers.set("Content-Security-Policy", csp);
+  return res;
+}
+
+function route(req: NextRequest, pass: () => NextResponse) {
   const { pathname } = req.nextUrl;
 
   // 1. Block vulnerability scanners, dotfile/secret harvesters, foreign script probes, and path-traversal attempts.
@@ -24,7 +37,7 @@ export function proxy(req: NextRequest) {
 
   // 2. Allow safe static assets in /public through without cookie checks.
   if (SAFE_STATIC_EXT_RE.test(pathname)) {
-    return NextResponse.next();
+    return pass();
   }
 
   // 3. Enforce strict same-origin CSRF protection on all state-changing /api/* endpoints.
@@ -44,7 +57,7 @@ export function proxy(req: NextRequest) {
         );
       }
     }
-    return NextResponse.next();
+    return pass();
   }
 
   // 4. Optimistic session check for protected pages (authoritative validation happens in requireUser()).
@@ -58,12 +71,12 @@ export function proxy(req: NextRequest) {
 
   // 5. Prevent search engines from indexing internal authenticated HRMS pages.
   if (!isPublic) {
-    const res = NextResponse.next();
+    const res = pass();
     res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
     return res;
   }
 
-  return NextResponse.next();
+  return pass();
 }
 
 export const config = {

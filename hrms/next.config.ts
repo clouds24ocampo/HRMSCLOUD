@@ -9,27 +9,8 @@ const lanHosts = Object.values(networkInterfaces())
   .filter((n) => n && n.family === "IPv4" && !n.internal)
   .map((n) => n!.address);
 
-const isDev = process.env.NODE_ENV !== "production";
+// The Content Security Policy is set per request in src/proxy.ts (it carries a fresh nonce for scripts).
 
-// Enforced Content Security Policy:
-// - Production blocks eval() completely; dev allows 'unsafe-eval' solely for Next.js HMR.
-// - Allows OpenStreetMap embed frame & tiles required by /location live GPS tracking.
-// - Omits upgrade-insecure-requests so plain-HTTP local LAN deployments continue to work.
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  isDev ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'" : "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://cdn.21st.dev https://*.tile.openstreetmap.org",
-  "frame-src 'self' https://www.openstreetmap.org",
-  "media-src 'self' blob:",
-  isDev ? "connect-src 'self' ws: wss:" : "connect-src 'self'",
-  "worker-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'self'",
-].join("; ");
 
 const nextConfig: NextConfig = {
   // Never advertise the framework stack in X-Powered-By responses.
@@ -57,7 +38,6 @@ const nextConfig: NextConfig = {
           // Browsers only honor HSTS over HTTPS, so plain-HTTP LAN development is unaffected.
           { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
           { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Content-Security-Policy", value: contentSecurityPolicy },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-DNS-Prefetch-Control", value: "off" },
           { key: "X-Permitted-Cross-Domain-Policies", value: "none" },

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 
 // Shown when the database cannot be reached. Touches no data, so it works while the database is down.
-export const dynamic = "force-static";
+// Rendered per request (not prebuilt) so the page gets the script nonce the Content Security Policy requires.
+export const dynamic = "force-dynamic";
 
 export default function Unavailable() {
   return (
