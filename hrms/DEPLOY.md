@@ -20,6 +20,15 @@ Notes
 - Health: `GET /api/health` returns `{"status":"ok"}` (503 when the database is unreachable). Docker uses it to mark the app healthy, and Caddy only starts once it is. Point an uptime monitor at `https://<DOMAIN>/api/health`.
 - Back up both volumes on a schedule (for example a nightly cron running the `pg_dump` above, plus a copy of the `storage` volume), keep copies off the server, and test a restore before you rely on it.
 
+## Server safety and backups
+Two scripts in `hrms/deploy/` (run them on the VPS):
+- `sudo bash deploy/server-check.sh` is a read-only check of the firewall, open ports, SSH settings, automatic security updates, file permissions, backups and the health check. It changes nothing. Fix every `WARN`, then run it again.
+- `deploy/backup.sh` writes a compressed database dump and a copy of the uploaded files, checks that they open, and keeps the newest 14. Add it to cron (`15 2 * * * bash ~/HRMSCLOUD/hrms/deploy/backup.sh >> /var/log/hrms-backup.log 2>&1`) and copy `~/hrms-backups` to another machine. Test a restore once: `gunzip -c db-<time>.sql.gz | docker compose -f docker-compose.prod.yml --env-file .env.production exec -T db psql -U hrms hrms` on a spare database.
+
+## Wrong passwords and locked accounts
+3 wrong passwords lock the account for 6 minutes. 3 more lock it for 12 minutes. 3 more lock it until an administrator opens it (Users, open the person, Unlock). The count is kept in the database, so it survives restarts. Anyone who can guess an email can lock that person out on purpose, so keep at least two administrators. If every administrator is locked out, run on the server:
+`docker compose -f docker-compose.prod.yml --env-file .env.production exec app node scripts/unlock-user.mjs someone@example.com`
+
 ## Shared server: nginx already owns ports 80/443
 If the VPS already hosts other sites behind nginx, do not stop nginx and do not enable Caddy. Run HRMS on the loopback port and add one nginx site. (Caddy mode is `COMPOSE_PROFILES=caddy` in `.env.production`, only for a server where nothing else uses 80/443.)
 

@@ -113,6 +113,11 @@ model User {
   active             Boolean              @default(true)
   // True when an admin set a temporary password: user must choose their own at first sign-in.
   mustChangePassword Boolean              @default(false)
+  // Wrong-password lock, kept in the database so it survives restarts and covers every server: see lib/account-lock.ts.
+  failedLogins       Int                  @default(0) // wrong tries in the current round of 3
+  lockLevel          Int                  @default(0) // rounds of 3 wrong tries used up
+  lockedUntil        DateTime? // timed lock after round 1 or 2
+  lockedAt           DateTime? // locked after round 3: stays locked until an administrator unlocks it
   roleId             String
   role               Role                 @relation(fields: [roleId], references: [id])
   // Itemized access on top of the role: permissions added for this account, and permissions of the role taken away from it.

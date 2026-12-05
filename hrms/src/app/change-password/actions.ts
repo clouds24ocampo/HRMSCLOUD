@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { requireUser, SESSION_COOKIE } from "@/lib/auth";
 import { homeFor } from "@/lib/roles";
 import { deleteOtherSessions } from "@/lib/session";
-import { clearAttempts, tooManyAttempts } from "@/lib/rate-limit";
+import { checkPassword } from "@/lib/account-lock";
 import type { FormState } from "@/app/login/actions";
 
 const schema = z
@@ -26,12 +26,8 @@ export async function changePassword(_: FormState, form: FormData): Promise<Form
   const parsed = schema.safeParse({ current: form.get("current"), next: form.get("next"), confirm: form.get("confirm") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
-  const key = `pwchange:${user.id}`;
-  if (tooManyAttempts(key)) return { error: "Too many attempts. Try again in 15 minutes." };
-  if (!(await bcrypt.compare(parsed.data.current, user.passwordHash))) {
-    return { error: "Current password is wrong." };
-  }
-  clearAttempts(key);
+  const check = await checkPassword(user.id, user.passwordHash, parsed.data.current);
+  if ("error" in check) return { error: check.error === "Wrong password." ? "Current password is wrong." : check.error };
 
   await prisma.user.update({
     where: { id: user.id },

@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { ROLES } from "@/lib/roles";
 import { checkRoleChoice, levelOfUser } from "@/lib/access";
+import { unlockAccount } from "@/lib/account-lock";
 import { GRANTABLE, effectivePerms, isPerm, rolePerms, type Perm } from "@/lib/permissions";
 import type { FormState } from "@/app/login/actions";
 
@@ -60,7 +61,7 @@ export async function resetUserPassword(userId: string, _: FormState, form: Form
   if (!t) return { error: "User not found." };
   if (t.id === me.id) return { error: "Use Change password for your own account." };
   await prisma.$transaction([
-    prisma.user.update({ where: { id: t.id }, data: { passwordHash: await bcrypt.hash(pw.data, 12), mustChangePassword: true } }),
+    prisma.user.update({ where: { id: t.id }, data: { passwordHash: await bcrypt.hash(pw.data, 12), mustChangePassword: true, failedLogins: 0, lockLevel: 0, lockedUntil: null, lockedAt: null } }),
     prisma.session.deleteMany({ where: { userId: t.id } }), // signed out everywhere
   ]);
   await audit(me.id, "user.password_reset", "User", t.id, { email: t.email }, me.organizationId);
@@ -81,6 +82,17 @@ export async function setUserActive(userId: string, active: boolean): Promise<Fo
   await audit(me.id, active ? "user.activated" : "user.deactivated", "User", t.id, { email: t.email }, me.organizationId);
   revalidatePath("/admin/users");
   return { ok: active ? `${t.name} can sign in again.` : `${t.name} can no longer sign in.` };
+}
+
+// Opens an account that was locked by too many wrong passwords.
+export async function unlockUser(userId: string): Promise<FormState> {
+  const me = await requireUser("/admin/users");
+  const t = await target(me.organizationId, userId);
+  if (!t) return { error: "User not found." };
+  await unlockAccount(t.id);
+  await audit(me.id, "user.unlocked", "User", t.id, { email: t.email }, me.organizationId);
+  revalidatePath("/admin/users");
+  return { ok: `${t.name} can try to sign in again.` };
 }
 
 export async function changeUserRole(userId: string, _: FormState, form: FormData): Promise<FormState> {

@@ -1,0 +1,12 @@
+# Secret scanner settings (gitleaks). Keeps the default rules and skips only third-party tool folders that hold fake test keys.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Vendored AI tooling with fake fixture keys, and local build caches"
+paths = [
+  '''^\.agents/''',
+  '''graphify-out/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)\.next/''',
+]

@@ -28,7 +28,9 @@ export default async function UsersPage() {
           <p className="rounded-2xl border border-dashed border-line bg-surface p-8 text-center text-muted">No users yet. Add the first one.</p>
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
-            {users.map((u) => (
+            {users.map((u) => {
+              const locked = !!u.lockedAt || (!!u.lockedUntil && u.lockedUntil > new Date());
+              return (
               <li key={u.id}>
                 <details className="group">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 marker:hidden hover:bg-bg">
@@ -38,15 +40,17 @@ export default async function UsersPage() {
                     </div>
                     <span className="flex shrink-0 items-center gap-2">
                       {!u.active && <Badge tone="danger">Deactivated</Badge>}
+                      {locked && <Badge tone="danger">Locked</Badge>}
                       {u.mustChangePassword && u.active && <Badge tone="warning">Temporary password</Badge>}
                       <Badge tone="brand">{u.role.name}</Badge>{(u.grants.length > 0 || u.revokes.length > 0) && <Badge tone="warning">Custom access</Badge>}
                       {u.id !== me.id && <span className="text-muted transition group-open:rotate-90" aria-hidden>▸</span>}
                     </span>
                   </summary>
-                  {u.id !== me.id && <UserManage user={u} roles={roleChoices} extras={u.grants.length} removed={u.revokes.length} />}
+                  {u.id !== me.id && <UserManage user={{ ...u, locked }} roles={roleChoices} extras={u.grants.length} removed={u.revokes.length} />}
                 </details>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </section>

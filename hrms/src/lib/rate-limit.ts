@@ -49,6 +49,17 @@ export function recordHit(key: string, windowMs = 15 * 60_000) {
   }
 }
 
+// Password checks: 3 wrong tries lock that account for 6 minutes, counted from the last wrong try.
+export const LOGIN_MAX_TRIES = 3;
+export const LOGIN_LOCK_MS = 6 * 60_000;
+export const LOGIN_LOCKED = "Too many wrong passwords. Try again in 6 minutes.";
+
+export function recordLoginFailure(key: string) {
+  recordHit(key, LOGIN_LOCK_MS);
+  const h = hits.get(key);
+  if (h) h.reset = Date.now() + LOGIN_LOCK_MS;
+}
+
 export function clearAttempts(key: string) {
   hits.delete(key);
 }

@@ -7,9 +7,9 @@ import { useKeptForm } from "@/components/useKeptForm";
 import { Alert } from "@/components/Fields";
 import { inputClass } from "@/components/ui";
 import type { FormState } from "@/app/login/actions";
-import { changeUserRole, resetUserPassword, setUserActive } from "./actions";
+import { changeUserRole, resetUserPassword, setUserActive, unlockUser } from "./actions";
 
-type U = { id: string; name: string; active: boolean; roleId: string };
+type U = { id: string; name: string; active: boolean; roleId: string; locked: boolean };
 
 // Reset password, change role, deactivate. Hidden for your own row (those would lock you out).
 export function UserManage({ user, roles, extras, removed }: { user: U; roles: { id: string; name: string }[]; extras: number; removed: number }) {
@@ -27,6 +27,12 @@ export function UserManage({ user, roles, extras, removed }: { user: U; roles: {
         </p>
         <Link href={`/admin/users/${user.id}/access`} className="rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white transition active:scale-95">Edit access</Link>
       </div>
+      {user.locked && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/40 bg-danger/5 px-4 py-3">
+          <p className="text-sm"><span className="font-semibold">Locked.</span> <span className="text-muted">Too many wrong passwords.</span></p>
+          <button disabled={pending} onClick={() => start(async () => setMsg(await unlockUser(user.id)))} className="rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white transition active:scale-95 disabled:opacity-60">Unlock</button>
+        </div>
+      )}
       <form {...reset.formProps} className="flex flex-wrap items-end gap-2">
         <label className="block min-w-0 flex-1 basis-56 text-sm font-medium">
           New temporary password

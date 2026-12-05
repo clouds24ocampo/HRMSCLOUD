@@ -7,7 +7,8 @@ import { audit } from "@/lib/audit";
 import { getClockInfo } from "@/lib/clock";
 import { requestEvidence } from "@/lib/device";
 import { DB_DOWN_MESSAGE, isDbDown } from "@/lib/db-health";
-import { clearAttempts, isLimited, recordHit } from "@/lib/rate-limit";
+import { isLimited, LOGIN_MAX_TRIES, recordHit, recordLoginFailure } from "@/lib/rate-limit";
+import { clearWrongPasswords, lockMessage, recordWrongPassword } from "@/lib/account-lock";
 import { getOrgSettings } from "@/lib/settings";
 import { applyStamp, parseStampInput, type ClockResult, type StampInput } from "@/lib/stamp";
 
@@ -27,26 +28,30 @@ async function verify(idNo: unknown, password: unknown) {
   const ev = await requestEvidence();
   const idKey = `kiosk:id:${id.toLowerCase()}`;
   const ipKey = `kiosk:ip:${ev.ipAddress ?? "unknown"}`;
-  // Only failures count, so a busy shared phone is never locked out by honest stamps. One ID is limited tightly (5);
+  // Only failures count, so a busy shared phone is never locked out by honest stamps. One ID is locked tightly (3 tries, 6 minutes, then 12, then by an administrator);
   // one network address loosely (100), because a whole office shares it and typos add up. It stops guessing across many IDs.
-  if (isLimited(idKey, 5) || isLimited(ipKey, 100)) return { error: "Too many wrong attempts. Try again in 15 minutes." } as const;
+  if (isLimited(ipKey, 100)) return { error: "Too many wrong attempts. Try again in 15 minutes." } as const;
 
   const candidates = await prisma.employee.findMany({
     where: { employeeNo: { equals: id, mode: "insensitive" }, userId: { not: null }, user: { active: true } },
-    select: { id: true, organizationId: true, status: true, firstName: true, lastName: true, user: { select: { id: true, passwordHash: true, mustChangePassword: true } }, organization: { select: { name: true } } },
+    select: { id: true, organizationId: true, status: true, firstName: true, lastName: true, user: { select: { id: true, passwordHash: true, mustChangePassword: true, lockedUntil: true, lockedAt: true } }, organization: { select: { name: true } } },
     take: 5,
   });
+  // An ID that matches an account is locked on that account; an ID that matches nothing gets the same 3 tries in memory.
+  const locked = candidates.length ? candidates.map((c) => lockMessage(c.user!)).find(Boolean) : isLimited(idKey, LOGIN_MAX_TRIES) ? "Too many wrong attempts. Try again in 6 minutes." : null;
+  if (locked) return { error: locked } as const;
   const checks = await Promise.all((candidates.length ? candidates : [null]).map(async (c) => ({ c, ok: await bcrypt.compare(password, c?.user?.passwordHash ?? DUMMY_HASH) })));
   const hits = checks.filter((x) => x.ok && x.c);
   if (hits.length === 0) {
-    recordHit(idKey);
+    if (candidates.length) await Promise.all(candidates.map((c) => recordWrongPassword(c.user!.id)));
+    else recordLoginFailure(idKey);
     recordHit(ipKey);
     await audit(null, "kiosk.failed", "Employee", undefined, { idNo: id });
     return { error: WRONG } as const;
   }
   if (hits.length > 1) return { error: "This ID number and password match more than one account. Please contact HR." } as const;
   const c = hits[0].c!;
-  clearAttempts(idKey);
+  await clearWrongPasswords(c.user!.id);
   if (c.user!.mustChangePassword) return { error: "Sign in once and choose your own password first. Then you can time stamp from here." } as const;
   return { employee: c, userId: c.user!.id, org: c.organization.name } as const;
 }

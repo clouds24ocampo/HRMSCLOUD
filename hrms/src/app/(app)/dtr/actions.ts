@@ -1,7 +1,6 @@
 "use server";
 
 import { can } from "@/lib/permissions";
-import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -9,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { requireUser, SESSION_COOKIE } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
-import { clearAttempts, tooManyAttempts } from "@/lib/rate-limit";
+import { checkPassword } from "@/lib/account-lock";
 import { getOrgSettings } from "@/lib/settings";
 import { getPunchUnlock, setPunchUnlock } from "@/lib/session";
 import { applyStamp, parseStampInput, type ClockResult as StampResult, type StampInput } from "@/lib/stamp";
@@ -22,10 +21,8 @@ export type UnlockResult = { ok?: boolean; error?: string; seconds?: number };
 export async function unlockPunch(password: string): Promise<UnlockResult> {
   const me = await requireUser("/dtr");
   if (typeof password !== "string" || !password) return { error: "Enter your password." };
-  const key = `punch:${me.id}`;
-  if (tooManyAttempts(key)) return { error: "Too many attempts. Try again in 15 minutes." };
-  if (!(await bcrypt.compare(password, me.passwordHash))) return { error: "Wrong password." };
-  clearAttempts(key);
+  const check = await checkPassword(me.id, me.passwordHash, password);
+  if ("error" in check) return { error: check.error };
   const settings = await getOrgSettings(me.organizationId);
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (token) await setPunchUnlock(token, new Date(Date.now() + settings.punchUnlockSeconds * 1000));

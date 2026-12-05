@@ -7,7 +7,8 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { createSession, deleteSession } from "@/lib/session";
 import { isCookieSecure, SESSION_COOKIE } from "@/lib/auth";
-import { clearAttempts, isLimited, recordHit } from "@/lib/rate-limit";
+import { isLimited, LOGIN_LOCKED, LOGIN_MAX_TRIES, recordHit, recordLoginFailure } from "@/lib/rate-limit";
+import { clearWrongPasswords, lockMessage, recordWrongPassword } from "@/lib/account-lock";
 import { findLoginUser } from "@/lib/login-user";
 import { homeFor } from "@/lib/roles";
 import { DB_DOWN_MESSAGE, isDbDown } from "@/lib/db-health";
@@ -56,13 +57,17 @@ async function loginInner(_: FormState, form: FormData): Promise<FormState> {
   const user = await findLoginUser(email);
   // Counted per account, so switching between email, username and employee number does not give extra tries.
   const accountKey = `login:${user?.id ?? email}`;
-  if (isLimited(accountKey, 5)) return { error: "Too many failed attempts. Try again in 15 minutes." };
+  // A real account is locked in the database (3 tries, 6 minutes, 3 tries, 12 minutes, then until an administrator unlocks it).
+  // A name that matches no account gets the same 3 tries, kept in memory.
+  const locked = user ? lockMessage(user) : isLimited(accountKey, LOGIN_MAX_TRIES) ? LOGIN_LOCKED : null;
+  if (locked) return { error: locked };
   if (ipKey && isLimited(ipKey, 25)) return { error: "Too many login attempts from this network. Try again in 15 minutes." };
 
   const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !valid || !user.active) {
     // Only failures are counted, once each.
-    recordHit(accountKey);
+    if (user) await recordWrongPassword(user.id);
+    else recordLoginFailure(accountKey);
     if (ipKey) recordHit(ipKey);
     await audit(user?.id ?? null, "login.failed", "User", user?.id, { identifier: email }, user?.organizationId);
     return { error: "Wrong email, username or password." };
@@ -73,7 +78,7 @@ async function loginInner(_: FormState, form: FormData): Promise<FormState> {
     return { error: "This sign-in is for staff. Applicants sign in on the careers page." };
   }
 
-  clearAttempts(accountKey); // the address counter stays: one good password must not reset guesses against other accounts
+  await clearWrongPasswords(user.id); // the address counter stays: one good password must not reset guesses against other accounts
 
   const { token, expiresAt } = await createSession(user.id);
   (await cookies()).set(SESSION_COOKIE, token, {

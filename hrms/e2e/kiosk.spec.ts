@@ -99,12 +99,12 @@ test("a temporary password must be changed first; repeated wrong passwords lock 
   await expect(page.locator("p[role=alert]")).toContainText("choose your own password first");
   expect(await db.timeEvent.count({ where: { employeeId: ids.tmp } })).toBe(0);
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 3; i++) {
     await check(page, `L1-${stamp}`, `wrong-${i}-password`);
     await expect(page.locator("p[role=alert]")).toBeVisible();
   }
   await check(page, `L1-${stamp}`, pw); // even the right password waits out the lockout
-  await expect(page.locator("p[role=alert]")).toContainText("Too many wrong attempts");
+  await expect(page.locator("p[role=alert]")).toContainText("Too many wrong passwords");
 });
 
 test("the sign-in tab still works and is the default", async ({ page }) => {

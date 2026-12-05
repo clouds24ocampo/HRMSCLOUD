@@ -8,7 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { createSession, deleteSession } from "@/lib/session";
 import { isCookieSecure, SESSION_COOKIE } from "@/lib/auth";
-import { clearAttempts, isLimited, recordHit } from "@/lib/rate-limit";
+import { isLimited, LOGIN_LOCKED, LOGIN_MAX_TRIES, recordHit, recordLoginFailure } from "@/lib/rate-limit";
+import { clearWrongPasswords, lockMessage, recordWrongPassword } from "@/lib/account-lock";
 import { extractClientIp } from "@/lib/security-guard";
 import { DB_DOWN_MESSAGE, isDbDown } from "@/lib/db-health";
 import type { FormState } from "@/app/login/actions";
@@ -44,20 +45,24 @@ async function inner(_: FormState, form: FormData): Promise<FormState> {
 
   const accountKey = `applicant-login:${email}`;
   const ipKey = clientIp === "unknown-ip" ? null : `applicant-ip:${clientIp}`;
-  if (isLimited(accountKey, 5)) return { error: "Too many failed attempts. Try again in 15 minutes." };
   if (ipKey && isLimited(ipKey, 25)) return { error: "Too many login attempts from this network. Try again in 15 minutes." };
 
   const user = await prisma.user.findUnique({ where: { email }, include: { role: { select: { key: true } } } });
+  // Only an applicant account is locked here; a staff account is never locked from this page. Other names get 3 tries in memory.
+  const applicant = user?.role.key === "APPLICANT" ? user : null;
+  const locked = applicant ? lockMessage(applicant) : isLimited(accountKey, LOGIN_MAX_TRIES) ? LOGIN_LOCKED : null;
+  if (locked) return { error: locked };
   const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   // Staff accounts are refused here without a hint that they exist: the staff sign-in is the place for them.
   if (!user || !valid || !user.active || user.role.key !== "APPLICANT") {
-    recordHit(accountKey);
+    if (applicant) await recordWrongPassword(applicant.id);
+    else recordLoginFailure(accountKey);
     if (ipKey) recordHit(ipKey);
     if (user?.role.key === "APPLICANT") await audit(user.id, "portal.login_failed", "User", user.id, undefined, user.organizationId);
     return { error: WRONG };
   }
 
-  clearAttempts(accountKey);
+  await clearWrongPasswords(user.id);
   const { token, expiresAt } = await createSession(user.id);
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,

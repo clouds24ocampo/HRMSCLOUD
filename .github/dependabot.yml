@@ -1,0 +1,24 @@
+version: 2
+updates:
+  # The app. Patch and minor updates are grouped into one weekly pull request; security fixes open on their own, right away.
+  - package-ecosystem: npm
+    directory: /hrms
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  # Root tooling (eslint, vitest, graphify helpers).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
