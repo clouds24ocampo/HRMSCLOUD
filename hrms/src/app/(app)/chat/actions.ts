@@ -8,25 +8,33 @@ import { requireUser } from "@/lib/auth";
 import { sniffChatFile } from "@/lib/chat-files";
 import { MAX_BYTES, safeName, saveFile } from "@/lib/documents";
 import { RING_MS, incomingCallFor, isMember, messagesSince, toChatMessage, type ChatMessage, type IncomingCall } from "@/lib/chat-data";
+import { sdp } from "@/lib/sdp";
 
 // Chat and calls stay inside one organization. Every action checks that the caller is a member of the conversation.
 type Me = Awaited<ReturnType<typeof requireUser>>;
 
 const member = isMember;
 
-// Opens (or creates) the one-to-one chat with a colleague.
-export async function openDirect(userId: string) {
+// Finds (or creates) the one-to-one conversation row between me and `userId`, without navigating anywhere.
+export async function ensureDirectConversation(userId: string): Promise<{ id?: string; error?: string }> {
   const me = await requireUser("/chat");
-  if (userId === me.id) redirect("/chat");
+  if (userId === me.id) return { error: "That is your own account." };
   const other = await prisma.user.findFirst({ where: { id: userId, organizationId: me.organizationId, active: true }, select: { id: true } });
-  if (!other) redirect("/chat");
+  if (!other) return { error: "That person has no active sign-in account." };
   const directKey = [me.id, other.id].sort().join(":");
   const c = await prisma.conversation.upsert({
     where: { directKey },
     update: {},
     create: { organizationId: me.organizationId, directKey, members: { create: [{ userId: me.id }, { userId: other.id }] } },
   });
-  redirect(`/chat/${c.id}`);
+  return { id: c.id };
+}
+
+// Opens (or creates) the one-to-one chat with a colleague.
+export async function openDirect(userId: string) {
+  const r = await ensureDirectConversation(userId);
+  if (!r.id) redirect("/chat");
+  redirect(`/chat/${r.id}`);
 }
 
 export type { ChatMessage };
@@ -77,8 +85,6 @@ export async function fetchMessages(conversationId: string, after?: string): Pro
 
 // ───────────── Calls (WebRTC signalling) ─────────────
 // The browsers gather their network candidates before sending, so one offer and one answer are all the server relays.
-
-const sdp = z.string().min(20).max(100_000);
 
 export async function startCall(conversationId: string, kind: "VOICE" | "VIDEO", offer: string): Promise<{ id?: string; error?: string }> {
   const me = await requireUser("/chat");
