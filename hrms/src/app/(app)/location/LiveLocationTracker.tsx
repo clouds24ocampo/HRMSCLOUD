@@ -14,6 +14,7 @@ import {
   type LocationTrailPoint,
 } from "@/lib/location-tracker-types";
 import { requestEmployeeLocationPingAction } from "./actions";
+import { LiveCameraViewer } from "./LiveCameraViewer";
 
 type FilterKey = "ALL" | "TRIP_OR_FIELD" | "ON_TRIP" | "ON_FIELD" | "LIVE_GPS" | "OFFICE_REMOTE" | "NO_GPS";
 
@@ -329,7 +330,7 @@ export function LiveLocationTracker({
                       type="button"
                       onClick={() => handleSelectEmployee(emp.employeeId)}
                       className={`w-full text-left px-4 py-3.5 transition flex items-start gap-3 ${
-                        isSelected ? "bg-brand/10 border-l-4 border-brand" : "hover:bg-bg/70"
+                        isSelected ? "bg-brand/10 ring-1 ring-inset ring-brand/40" : "hover:bg-bg/70"
                       }`}
                     >
                       <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-bg ring-1 ring-line flex items-center justify-center text-xs font-bold text-muted">
@@ -429,6 +430,10 @@ export function LiveLocationTracker({
                     </Link>
                   </div>
                 </div>
+
+                {/* Live Camera & Mic: shows only while the employee has it turned on themselves,
+                    and only if they are on this viewer's own team (team-isolated server-side) */}
+                <LiveCameraViewer employeeId={selected.employeeId} employeeName={selected.fullName} />
 
                 {/* Active Trip Callout */}
                 {selected.activeTrip && (

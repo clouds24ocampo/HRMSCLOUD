@@ -31,16 +31,21 @@ export default async function EmployeeLocationPage({
         title="Live Employee GPS & Field Location"
         subtitle="Track live GPS coordinates, active official trips, field / client-site work, and daily movement trails in real time."
         action={
-          isSuperAdmin ? (
-            <div className="flex flex-wrap gap-2">
-              <Link href="/admin/users" className={ghostClass}>
-                🔑 Grant Access to Users
-              </Link>
-              <Link href="/admin/roles" className={ghostClass}>
-                Manage Roles
-              </Link>
-            </div>
-          ) : undefined
+          <div className="flex flex-wrap gap-2">
+            <Link href="/location/rooms" className={ghostClass}>
+              🏠 Team Camera Rooms
+            </Link>
+            {isSuperAdmin && (
+              <>
+                <Link href="/admin/users" className={ghostClass}>
+                  🔑 Grant Access to Users
+                </Link>
+                <Link href="/admin/roles" className={ghostClass}>
+                  Manage Roles
+                </Link>
+              </>
+            )}
+          </div>
         }
       />
 

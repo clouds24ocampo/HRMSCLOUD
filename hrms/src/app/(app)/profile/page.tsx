@@ -22,6 +22,7 @@ import { descendantIds } from "@/lib/scope";
 import { birthdayInfo } from "@/lib/birthday";
 import { BirthdayGreeting } from "@/components/BirthdayGreeting";
 import { LiveGpsShareCard } from "@/components/LiveGpsShareCard";
+import { CameraShareCard } from "@/components/CameraShareCard";
 import { loadDisciplinaryActions } from "@/lib/disciplinary";
 import type { DisciplinaryRecord } from "@/lib/disciplinary-types";
 import { formatExactDateTime } from "@/components/DualPartySignoff";
@@ -440,6 +441,9 @@ export default async function ProfilePage({
 
       {/* Self-service Live GPS location sharing: on/off only, never automatic */}
       <LiveGpsShareCard />
+
+      {/* Self-service live camera & mic share to direct manager: on/off only, never automatic */}
+      <CameraShareCard />
 
       {/* Profile Primary Navigation Tabs */}
       <nav className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/60 bg-surface/70 p-1.5 backdrop-blur-xl shadow-xs">

@@ -5,6 +5,12 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { audit } from "@/lib/audit";
+import { ensureDirectConversation } from "@/app/(app)/chat/actions";
+import { getMyEmployee } from "@/lib/employees";
+import { canViewEmployee } from "@/lib/scope";
+
+// 4 hours: long enough for a shift, short enough that an abandoned session does not linger for days.
+const CAMERA_SHARE_MAX_AGE_MS = 4 * 3600_000;
 
 /**
  * Sends an instant live GPS check-in request notification to an employee (e.g., field staff or staff on trip).
@@ -49,4 +55,114 @@ export async function requestEmployeeLocationPingAction(
 
   revalidatePath("/location");
   return { ok: `Live GPS check-in request sent to ${target.firstName} ${target.lastName}.` };
+}
+
+/**
+ * Live camera & mic sharing — team-isolated (same chain of command only).
+ *
+ * The employee decides if their camera/mic is on at all, and stops it whenever they like. Who is
+ * ALLOWED to watch while it is on is a separate question, answered the exact same way the rest of
+ * this app already answers "who can see this employee" — canViewEmployee() from lib/scope.ts: their
+ * own team leaders and managers up their reporting chain, plus whoever holds `employees.view_all`
+ * (e.g. the president / Super Admin, who can see every team's room). A manager in a different team,
+ * who is not in this employee's upline, is not in that set and gets nothing — same rule the rest of
+ * the HRMS already uses for DTR, leave, performance, etc., so "Team 2 can't see Team 1" falls out of
+ * the existing org chart for free, with no separate team concept to keep in sync.
+ *
+ * Signalling model: each (employee, viewer) pair gets its own CallSession row, created ACTIVE (never
+ * RINGING, so it never surfaces as an incoming-call popup — this is not a call). The employee's
+ * browser polls for rows waiting on an offer and answers each with its own RTCPeerConnection, so one
+ * broadcast can have many simultaneous viewers (every team leader up the chain, at once), each with
+ * their own peer connection carrying the same camera/mic tracks.
+ *
+ * ponytail: a crashed tab (no clean unmount) leaves its row ACTIVE and unanswered until
+ * CAMERA_SHARE_MAX_AGE_MS (4h) ages it out of the queries below. Add a cron sweep if that volume
+ * of abandoned rows ever matters.
+ */
+
+// Viewer: ask to watch a specific employee's camera. Permission-checked against the org chart, not
+// just a fixed pair — any of their team leaders/managers up the chain, or anyone with view-all, may
+// call this for them. Idempotent: reuses an already-active watch row instead of piling up new ones.
+export async function requestToWatchCamera(employeeId: string): Promise<{ id?: string; offer?: string; error?: string }> {
+  const me = await requireUser("/location");
+  if (!can(me, "location.track")) return { error: "Access denied." };
+
+  const mine = await getMyEmployee(me);
+  if (employeeId === mine.id) return { error: "That is your own camera." };
+  if (!(await canViewEmployee(me, mine.id, employeeId))) {
+    return { error: "This person is not on your team — you can only watch your own team's camera shares." };
+  }
+
+  const target = await prisma.employee.findFirst({
+    where: { id: employeeId, organizationId: me.organizationId },
+    select: { userId: true, firstName: true, lastName: true },
+  });
+  if (!target?.userId) return { error: "This person has no active sign-in account." };
+
+  const existing = await prisma.callSession.findFirst({
+    where: { callerId: target.userId, calleeId: me.id, kind: "VIDEO", status: "ACTIVE", createdAt: { gt: new Date(Date.now() - CAMERA_SHARE_MAX_AGE_MS) } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, offer: true },
+  });
+  if (existing) return { id: existing.id, offer: existing.offer ?? undefined };
+
+  const convo = await ensureDirectConversation(target.userId);
+  if (!convo.id) return { error: convo.error ?? "Could not reach their account." };
+
+  const row = await prisma.callSession.create({
+    data: { organizationId: me.organizationId, conversationId: convo.id, callerId: target.userId, calleeId: me.id, kind: "VIDEO", status: "ACTIVE", offer: null },
+    select: { id: true },
+  });
+  await audit(me.id, "location.camera_watch_started", "Employee", employeeId, {}, me.organizationId);
+  return { id: row.id };
+}
+
+// Viewer polls this row for the offer (it may not have been posted yet) and for its status.
+export async function watchRowState(id: string): Promise<{ status: string; offer: string | null } | null> {
+  const me = await requireUser("/location");
+  const c = await prisma.callSession.findFirst({ where: { id, calleeId: me.id }, select: { status: true, offer: true } });
+  return c ?? null;
+}
+
+// Viewer posts their answer SDP once they have one, completing that specific peer connection.
+export async function answerCameraWatch(id: string, answer: string): Promise<{ error?: string }> {
+  const me = await requireUser("/location");
+  if (!can(me, "location.track")) return { error: "Access denied." };
+  const n = await prisma.callSession.updateMany({ where: { id, calleeId: me.id, status: "ACTIVE" }, data: { answer, answeredAt: new Date() } });
+  return n.count ? {} : { error: "This camera share has ended." };
+}
+
+// Viewer closes just their own tile — does not stop the employee's broadcast for anyone else watching.
+export async function endMyCameraWatch(id: string): Promise<void> {
+  const me = await requireUser("/location");
+  await prisma.callSession.updateMany({ where: { id, calleeId: me.id, status: "ACTIVE" }, data: { status: "ENDED", endedAt: new Date() } });
+}
+
+// Employee side: which of my watch rows are waiting on an offer from me right now?
+export async function pendingCameraViewers(): Promise<{ id: string }[]> {
+  const me = await requireUser("/profile");
+  return prisma.callSession.findMany({
+    where: { callerId: me.id, kind: "VIDEO", status: "ACTIVE", offer: null, createdAt: { gt: new Date(Date.now() - CAMERA_SHARE_MAX_AGE_MS) } },
+    select: { id: true },
+  });
+}
+
+// Employee side: post the offer for one specific viewer's row.
+export async function postCameraOffer(id: string, offer: string): Promise<{ error?: string }> {
+  const me = await requireUser("/profile");
+  const n = await prisma.callSession.updateMany({ where: { id, callerId: me.id, status: "ACTIVE", offer: null }, data: { offer } });
+  return n.count ? {} : { error: "That viewer is gone." };
+}
+
+// Employee side: has this particular viewer answered yet, or has the row ended from under me?
+export async function cameraShareState(id: string): Promise<{ status: string; answer: string | null } | null> {
+  const me = await requireUser("/profile");
+  const c = await prisma.callSession.findFirst({ where: { id, callerId: me.id }, select: { status: true, answer: true } });
+  return c ?? null;
+}
+
+// Employee side: Stop — ends every viewer's row at once, however many were watching.
+export async function endAllMyCameraBroadcasts(): Promise<void> {
+  const me = await requireUser("/profile");
+  await prisma.callSession.updateMany({ where: { callerId: me.id, kind: "VIDEO", status: "ACTIVE" }, data: { status: "ENDED", endedAt: new Date() } });
 }

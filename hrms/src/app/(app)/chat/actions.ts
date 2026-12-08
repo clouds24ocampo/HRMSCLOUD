@@ -14,19 +14,26 @@ type Me = Awaited<ReturnType<typeof requireUser>>;
 
 const member = isMember;
 
-// Opens (or creates) the one-to-one chat with a colleague.
-export async function openDirect(userId: string) {
+// Finds (or creates) the one-to-one conversation row between me and `userId`, without navigating anywhere.
+export async function ensureDirectConversation(userId: string): Promise<{ id?: string; error?: string }> {
   const me = await requireUser("/chat");
-  if (userId === me.id) redirect("/chat");
+  if (userId === me.id) return { error: "That is your own account." };
   const other = await prisma.user.findFirst({ where: { id: userId, organizationId: me.organizationId, active: true }, select: { id: true } });
-  if (!other) redirect("/chat");
+  if (!other) return { error: "That person has no active sign-in account." };
   const directKey = [me.id, other.id].sort().join(":");
   const c = await prisma.conversation.upsert({
     where: { directKey },
     update: {},
     create: { organizationId: me.organizationId, directKey, members: { create: [{ userId: me.id }, { userId: other.id }] } },
   });
-  redirect(`/chat/${c.id}`);
+  return { id: c.id };
+}
+
+// Opens (or creates) the one-to-one chat with a colleague.
+export async function openDirect(userId: string) {
+  const r = await ensureDirectConversation(userId);
+  if (!r.id) redirect("/chat");
+  redirect(`/chat/${r.id}`);
 }
 
 export type { ChatMessage };
