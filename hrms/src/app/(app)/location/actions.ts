@@ -72,11 +72,13 @@ export async function requestEmployeeLocationPingAction(
  * the HRMS already uses for DTR, leave, performance, etc., so "Team 2 can't see Team 1" falls out of
  * the existing org chart for free, with no separate team concept to keep in sync.
  *
- * Signalling model: each (employee, viewer) pair gets its own CallSession row, created ACTIVE (never
- * RINGING, so it never surfaces as an incoming-call popup — this is not a call). The employee's
- * browser polls for rows waiting on an offer and answers each with its own RTCPeerConnection, so one
- * broadcast can have many simultaneous viewers (every team leader up the chain, at once), each with
- * their own peer connection carrying the same camera/mic tracks.
+ * Signalling model: each (employee, viewer) pair gets its own CallSession row, kind CAM_SHARE and
+ * created ACTIVE (never RINGING, so it never surfaces as an incoming-call popup — this is not a
+ * call). CAM_SHARE is also excluded from startCall's "busy" check (chat/actions.ts), so sharing your
+ * camera for an entire shift never blocks you, or anyone watching, from a real voice/video call. The
+ * employee's browser polls for rows waiting on an offer and answers each with its own
+ * RTCPeerConnection, so one broadcast can have many simultaneous viewers (every team leader up the
+ * chain, at once), each with their own peer connection carrying the same camera/mic tracks.
  *
  * ponytail: a crashed tab (no clean unmount) leaves its row ACTIVE and unanswered until
  * CAMERA_SHARE_MAX_AGE_MS (4h) ages it out of the queries below. Add a cron sweep if that volume
@@ -104,7 +106,7 @@ export async function requestToWatchCamera(employeeId: string): Promise<{ id?: s
   if (!target?.userId) return { error: "This person has no active sign-in account." };
 
   const existing = await prisma.callSession.findFirst({
-    where: { callerId: target.userId, calleeId: me.id, kind: "VIDEO", status: "ACTIVE", createdAt: { gt: new Date(Date.now() - CAMERA_SHARE_MAX_AGE_MS) } },
+    where: { callerId: target.userId, calleeId: me.id, kind: "CAM_SHARE", status: "ACTIVE", createdAt: { gt: new Date(Date.now() - CAMERA_SHARE_MAX_AGE_MS) } },
     orderBy: { createdAt: "desc" },
     select: { id: true, offer: true },
   });
@@ -114,7 +116,7 @@ export async function requestToWatchCamera(employeeId: string): Promise<{ id?: s
   if (!convo.id) return { error: convo.error ?? "Could not reach their account." };
 
   const row = await prisma.callSession.create({
-    data: { organizationId: me.organizationId, conversationId: convo.id, callerId: target.userId, calleeId: me.id, kind: "VIDEO", status: "ACTIVE", offer: null },
+    data: { organizationId: me.organizationId, conversationId: convo.id, callerId: target.userId, calleeId: me.id, kind: "CAM_SHARE", status: "ACTIVE", offer: null },
     select: { id: true },
   });
   await audit(me.id, "location.camera_watch_started", "Employee", employeeId, {}, me.organizationId);
@@ -174,7 +176,7 @@ export async function pendingCameraViewers(): Promise<{ id: string }[]> {
   const me = await requireUser("/profile");
   if (tooManyAttempts(`cam-pending:user:${me.id}`, 60, 60_000)) return [];
   return prisma.callSession.findMany({
-    where: { callerId: me.id, kind: "VIDEO", status: "ACTIVE", offer: null, createdAt: { gt: new Date(Date.now() - CAMERA_SHARE_MAX_AGE_MS) } },
+    where: { callerId: me.id, kind: "CAM_SHARE", status: "ACTIVE", offer: null, createdAt: { gt: new Date(Date.now() - CAMERA_SHARE_MAX_AGE_MS) } },
     select: { id: true },
   });
 }
@@ -200,5 +202,5 @@ export async function cameraShareState(id: string): Promise<{ status: string; an
 export async function endAllMyCameraBroadcasts(): Promise<void> {
   const me = await requireUser("/profile");
   if (tooManyAttempts(`cam-stop:user:${me.id}`, 20, 60_000)) return;
-  await prisma.callSession.updateMany({ where: { callerId: me.id, kind: "VIDEO", status: "ACTIVE" }, data: { status: "ENDED", endedAt: new Date() } });
+  await prisma.callSession.updateMany({ where: { callerId: me.id, kind: "CAM_SHARE", status: "ACTIVE" }, data: { status: "ENDED", endedAt: new Date() } });
 }

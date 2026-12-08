@@ -37,9 +37,12 @@ export async function messagesSince(me: Me, conversationId: string, after?: stri
 
 // A call ringing for this person right now, if any. Calls nobody answered in time are closed first.
 export async function incomingCallFor(me: Me): Promise<IncomingCall | null> {
+  // kind filtered to real calls: a CAM_SHARE row (location/actions.ts) is never RINGING by design,
+  // but the filter stays explicit here too, not just relied on elsewhere, so this can never pop the
+  // incoming-call UI for a camera share even if that invariant ever slips.
   await prisma.callSession.updateMany({ where: { calleeId: me.id, status: "RINGING", createdAt: { lt: new Date(Date.now() - RING_MS) } }, data: { status: "MISSED", endedAt: new Date() } });
-  const c = await prisma.callSession.findFirst({ where: { calleeId: me.id, status: "RINGING", organizationId: me.organizationId }, orderBy: { createdAt: "desc" } });
+  const c = await prisma.callSession.findFirst({ where: { calleeId: me.id, kind: { in: ["VOICE", "VIDEO"] }, status: "RINGING", organizationId: me.organizationId }, orderBy: { createdAt: "desc" } });
   if (!c?.offer) return null;
   const caller = await prisma.user.findUnique({ where: { id: c.callerId }, select: { name: true } });
-  return { id: c.id, kind: c.kind, caller: caller?.name ?? "Someone", offer: c.offer, conversationId: c.conversationId };
+  return { id: c.id, kind: c.kind as "VOICE" | "VIDEO", caller: caller?.name ?? "Someone", offer: c.offer, conversationId: c.conversationId };
 }

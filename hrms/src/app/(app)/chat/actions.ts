@@ -92,7 +92,9 @@ export async function startCall(conversationId: string, kind: "VOICE" | "VIDEO",
   if (!(await member(me, conversationId))) return { error: "You are not in this conversation." };
   const other = await prisma.conversationMember.findFirst({ where: { conversationId, userId: { not: me.id } }, select: { userId: true } });
   if (!other) return { error: "Nobody to call in this conversation." };
-  const busy = await prisma.callSession.findFirst({ where: { OR: [{ callerId: other.userId }, { calleeId: other.userId }], status: { in: ["RINGING", "ACTIVE"] }, createdAt: { gt: new Date(Date.now() - 4 * 3600_000) } } });
+  // kind is restricted to real calls: a live camera/mic share (CAM_SHARE, location/actions.ts) can sit
+  // ACTIVE for hours by design and must never make either side look "busy" for an actual call.
+  const busy = await prisma.callSession.findFirst({ where: { OR: [{ callerId: other.userId }, { calleeId: other.userId }], kind: { in: ["VOICE", "VIDEO"] }, status: { in: ["RINGING", "ACTIVE"] }, createdAt: { gt: new Date(Date.now() - 4 * 3600_000) } } });
   if (busy) return { error: "They are on another call. Try again later." };
   const c = await prisma.callSession.create({ data: { organizationId: me.organizationId, conversationId, callerId: me.id, calleeId: other.userId, kind, offer } });
   await audit(me.id, kind === "VIDEO" ? "call.video_started" : "call.voice_started", "CallSession", c.id, { conversationId }, me.organizationId);

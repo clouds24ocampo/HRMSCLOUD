@@ -1738,6 +1738,9 @@ model Message {
 enum CallKind {
   VOICE
   VIDEO
+  CAM_SHARE // live camera/mic broadcast rows (location/actions.ts) — never a real voice/video call,
+  // and must stay out of startCall's "busy" check: sharing your camera for hours should never block
+  // you, or your viewers, from making or receiving a real call.
 }
 
 enum CallStatus {
