@@ -8,6 +8,8 @@ import { audit } from "@/lib/audit";
 import { ensureDirectConversation } from "@/app/(app)/chat/actions";
 import { getMyEmployee } from "@/lib/employees";
 import { canViewEmployee } from "@/lib/scope";
+import { sdp } from "@/lib/sdp";
+import { tooManyAttempts } from "@/lib/rate-limit";
 
 // 4 hours: long enough for a shift, short enough that an abandoned session does not linger for days.
 const CAMERA_SHARE_MAX_AGE_MS = 4 * 3600_000;
@@ -24,6 +26,7 @@ export async function requestEmployeeLocationPingAction(
   if (!can(me, "location.track")) {
     return { error: "Access Denied: Only Super Admin or users granted GPS location tracking access can request a check-in." };
   }
+  if (tooManyAttempts(`loc-ping-req:user:${me.id}`, 20, 60_000)) return { error: "Too many requests. Please wait a moment." };
 
   const target = await prisma.employee.findFirst({
     where: { id: employeeId, organizationId: me.organizationId, status: { not: "SEPARATED" } },
@@ -86,6 +89,7 @@ export async function requestEmployeeLocationPingAction(
 export async function requestToWatchCamera(employeeId: string): Promise<{ id?: string; offer?: string; error?: string }> {
   const me = await requireUser("/location");
   if (!can(me, "location.track")) return { error: "Access denied." };
+  if (tooManyAttempts(`cam-watch-req:user:${me.id}`, 40, 60_000)) return { error: "Too many requests. Please wait a moment." };
 
   const mine = await getMyEmployee(me);
   if (employeeId === mine.id) return { error: "That is your own camera." };
@@ -120,6 +124,9 @@ export async function requestToWatchCamera(employeeId: string): Promise<{ id?: s
 // Re-checks that I may still watch this employee right now — not just at the moment I first asked.
 // A manager reassignment or a revoked `location.track` grant mid-watch must cut the feed, not wait
 // for it to end on its own. Also ends the row itself, so the broadcaster's side drops it too.
+// Limitation: this ends the signalling row, which both legitimate clients tear their peer connection
+// down within one poll of seeing — but it cannot reach into an already-connected P2P stream and force
+// it closed, the same limitation the existing 1:1 voice/video calls in chat/actions.ts already have.
 async function revokeIfNoLongerAllowed(me: Awaited<ReturnType<typeof requireUser>>, id: string, callerId: string): Promise<boolean> {
   if (can(me, "location.track")) {
     const mine = await getMyEmployee(me);
@@ -133,6 +140,7 @@ async function revokeIfNoLongerAllowed(me: Awaited<ReturnType<typeof requireUser
 // Viewer polls this row for the offer (it may not have been posted yet) and for its status.
 export async function watchRowState(id: string): Promise<{ status: string; offer: string | null } | null> {
   const me = await requireUser("/location");
+  if (tooManyAttempts(`cam-watch-poll:user:${me.id}`, 60, 60_000)) return null;
   const c = await prisma.callSession.findFirst({ where: { id, calleeId: me.id }, select: { status: true, offer: true, callerId: true } });
   if (!c) return null;
   if (c.status === "ACTIVE" && (await revokeIfNoLongerAllowed(me, id, c.callerId))) return { status: "ENDED", offer: null };
@@ -143,6 +151,8 @@ export async function watchRowState(id: string): Promise<{ status: string; offer
 export async function answerCameraWatch(id: string, answer: string): Promise<{ error?: string }> {
   const me = await requireUser("/location");
   if (!can(me, "location.track")) return { error: "Access denied." };
+  if (tooManyAttempts(`cam-answer:user:${me.id}`, 40, 60_000)) return { error: "Too many requests. Please wait a moment." };
+  if (!sdp.safeParse(answer).success) return { error: "That connection could not be set up." };
   const row = await prisma.callSession.findFirst({ where: { id, calleeId: me.id, status: "ACTIVE" }, select: { callerId: true } });
   if (!row) return { error: "This camera share has ended." };
   if (await revokeIfNoLongerAllowed(me, id, row.callerId)) {
@@ -155,12 +165,14 @@ export async function answerCameraWatch(id: string, answer: string): Promise<{ e
 // Viewer closes just their own tile — does not stop the employee's broadcast for anyone else watching.
 export async function endMyCameraWatch(id: string): Promise<void> {
   const me = await requireUser("/location");
+  if (tooManyAttempts(`cam-watch-end:user:${me.id}`, 40, 60_000)) return;
   await prisma.callSession.updateMany({ where: { id, calleeId: me.id, status: "ACTIVE" }, data: { status: "ENDED", endedAt: new Date() } });
 }
 
 // Employee side: which of my watch rows are waiting on an offer from me right now?
 export async function pendingCameraViewers(): Promise<{ id: string }[]> {
   const me = await requireUser("/profile");
+  if (tooManyAttempts(`cam-pending:user:${me.id}`, 60, 60_000)) return [];
   return prisma.callSession.findMany({
     where: { callerId: me.id, kind: "VIDEO", status: "ACTIVE", offer: null, createdAt: { gt: new Date(Date.now() - CAMERA_SHARE_MAX_AGE_MS) } },
     select: { id: true },
@@ -170,6 +182,8 @@ export async function pendingCameraViewers(): Promise<{ id: string }[]> {
 // Employee side: post the offer for one specific viewer's row.
 export async function postCameraOffer(id: string, offer: string): Promise<{ error?: string }> {
   const me = await requireUser("/profile");
+  if (tooManyAttempts(`cam-offer:user:${me.id}`, 40, 60_000)) return { error: "Too many requests. Please wait a moment." };
+  if (!sdp.safeParse(offer).success) return { error: "That connection could not be set up." };
   const n = await prisma.callSession.updateMany({ where: { id, callerId: me.id, status: "ACTIVE", offer: null }, data: { offer } });
   return n.count ? {} : { error: "That viewer is gone." };
 }
@@ -177,6 +191,7 @@ export async function postCameraOffer(id: string, offer: string): Promise<{ erro
 // Employee side: has this particular viewer answered yet, or has the row ended from under me?
 export async function cameraShareState(id: string): Promise<{ status: string; answer: string | null } | null> {
   const me = await requireUser("/profile");
+  if (tooManyAttempts(`cam-state:user:${me.id}`, 60, 60_000)) return null;
   const c = await prisma.callSession.findFirst({ where: { id, callerId: me.id }, select: { status: true, answer: true } });
   return c ?? null;
 }
@@ -184,5 +199,6 @@ export async function cameraShareState(id: string): Promise<{ status: string; an
 // Employee side: Stop — ends every viewer's row at once, however many were watching.
 export async function endAllMyCameraBroadcasts(): Promise<void> {
   const me = await requireUser("/profile");
+  if (tooManyAttempts(`cam-stop:user:${me.id}`, 20, 60_000)) return;
   await prisma.callSession.updateMany({ where: { callerId: me.id, kind: "VIDEO", status: "ACTIVE" }, data: { status: "ENDED", endedAt: new Date() } });
 }

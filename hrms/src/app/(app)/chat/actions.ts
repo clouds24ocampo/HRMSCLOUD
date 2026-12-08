@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { sniffChatFile } from "@/lib/chat-files";
 import { MAX_BYTES, safeName, saveFile } from "@/lib/documents";
 import { RING_MS, incomingCallFor, isMember, messagesSince, toChatMessage, type ChatMessage, type IncomingCall } from "@/lib/chat-data";
+import { sdp } from "@/lib/sdp";
 
 // Chat and calls stay inside one organization. Every action checks that the caller is a member of the conversation.
 type Me = Awaited<ReturnType<typeof requireUser>>;
@@ -84,8 +85,6 @@ export async function fetchMessages(conversationId: string, after?: string): Pro
 
 // ───────────── Calls (WebRTC signalling) ─────────────
 // The browsers gather their network candidates before sending, so one offer and one answer are all the server relays.
-
-const sdp = z.string().min(20).max(100_000);
 
 export async function startCall(conversationId: string, kind: "VOICE" | "VIDEO", offer: string): Promise<{ id?: string; error?: string }> {
   const me = await requireUser("/chat");
