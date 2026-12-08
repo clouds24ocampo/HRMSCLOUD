@@ -117,17 +117,37 @@ export async function requestToWatchCamera(employeeId: string): Promise<{ id?: s
   return { id: row.id };
 }
 
+// Re-checks that I may still watch this employee right now — not just at the moment I first asked.
+// A manager reassignment or a revoked `location.track` grant mid-watch must cut the feed, not wait
+// for it to end on its own. Also ends the row itself, so the broadcaster's side drops it too.
+async function revokeIfNoLongerAllowed(me: Awaited<ReturnType<typeof requireUser>>, id: string, callerId: string): Promise<boolean> {
+  if (can(me, "location.track")) {
+    const mine = await getMyEmployee(me);
+    const target = await prisma.employee.findFirst({ where: { userId: callerId, organizationId: me.organizationId }, select: { id: true } });
+    if (target && target.id !== mine.id && (await canViewEmployee(me, mine.id, target.id))) return false;
+  }
+  await prisma.callSession.updateMany({ where: { id, calleeId: me.id, status: "ACTIVE" }, data: { status: "ENDED", endedAt: new Date() } });
+  return true;
+}
+
 // Viewer polls this row for the offer (it may not have been posted yet) and for its status.
 export async function watchRowState(id: string): Promise<{ status: string; offer: string | null } | null> {
   const me = await requireUser("/location");
-  const c = await prisma.callSession.findFirst({ where: { id, calleeId: me.id }, select: { status: true, offer: true } });
-  return c ?? null;
+  const c = await prisma.callSession.findFirst({ where: { id, calleeId: me.id }, select: { status: true, offer: true, callerId: true } });
+  if (!c) return null;
+  if (c.status === "ACTIVE" && (await revokeIfNoLongerAllowed(me, id, c.callerId))) return { status: "ENDED", offer: null };
+  return { status: c.status, offer: c.offer };
 }
 
 // Viewer posts their answer SDP once they have one, completing that specific peer connection.
 export async function answerCameraWatch(id: string, answer: string): Promise<{ error?: string }> {
   const me = await requireUser("/location");
   if (!can(me, "location.track")) return { error: "Access denied." };
+  const row = await prisma.callSession.findFirst({ where: { id, calleeId: me.id, status: "ACTIVE" }, select: { callerId: true } });
+  if (!row) return { error: "This camera share has ended." };
+  if (await revokeIfNoLongerAllowed(me, id, row.callerId)) {
+    return { error: "You can no longer watch this person." };
+  }
   const n = await prisma.callSession.updateMany({ where: { id, calleeId: me.id, status: "ACTIVE" }, data: { answer, answeredAt: new Date() } });
   return n.count ? {} : { error: "This camera share has ended." };
 }
