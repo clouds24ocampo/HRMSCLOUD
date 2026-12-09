@@ -433,3 +433,119 @@ export async function markPayslipPaid(payslipId: string, _: FormState, form: For
       : `Payment recorded (${formatMoney(cents)} via ${payout.method}). Waiting for employee confirmation.`,
   };
 }
+
+/**
+ * Mark everyone in a finalized payroll who is not yet Paid as Paid in one click.
+ * Each person gets a settled payout for their own net pay. One shared proof (e.g. the bulk bank-transfer
+ * slip) is attached; it is stored once per payout because Payout.proofKey is unique.
+ */
+export async function markPeriodPaid(periodId: string, _: FormState, form: FormData): Promise<FormState> {
+  const me = await requireUser("/payroll");
+  if (!can(me, "payslips.record_payment") && !can(me, "payroll.manage")) {
+    return { error: "Only authorized HR or Payroll managers can mark payroll payments as paid." };
+  }
+
+  const parsed = z
+    .object({
+      method: z.enum(PAYOUT_METHODS, { error: "Choose Bank Account, Cash, or E-Wallet." }),
+      reference: z.string().trim().max(120).optional().transform((v) => v || null),
+      paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the payment date."),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const period = await prisma.payrollPeriod.findFirst({
+    where: { id: periodId, organizationId: me.organizationId },
+    select: { id: true, name: true, status: true },
+  });
+  if (!period) return { error: "Payroll not found in this organization." };
+  if (period.status !== "FINALIZED") return { error: "Finalize the payroll before marking it paid." };
+
+  const file = form.get("proof");
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: "Proof of payment is required. Upload a PDF, PNG, or JPEG receipt or transfer screenshot." };
+  }
+  if (file.size > MAX_BYTES) {
+    return { error: `The proof file is too large. The limit is ${Math.round(MAX_BYTES / 1024 / 1024)} MB.` };
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const detected = sniffType(bytes);
+  if (!detected || detected.mime === "image/svg+xml") {
+    return { error: "Upload proof of payment as a PDF, PNG, or JPEG file." };
+  }
+  const proofName = safeName(file.name);
+
+  const slips = await prisma.payslip.findMany({
+    where: {
+      periodId: period.id,
+      organizationId: me.organizationId,
+      netCents: { gt: 0 },
+      payouts: { none: { status: "CONFIRMED" } },
+    },
+    select: { id: true, netCents: true, employee: { select: { userId: true } } },
+  });
+  if (slips.length === 0) return { error: "Everyone in this payroll is already marked Paid." };
+
+  const proofKeys = await Promise.all(slips.map(() => saveFile(me.organizationId, bytes)));
+  const now = new Date();
+  const payouts = await prisma.$transaction(
+    slips.map((s, i) =>
+      prisma.payout.create({
+        data: {
+          organizationId: me.organizationId,
+          payslipId: s.id,
+          amountCents: s.netCents,
+          method: parsed.data.method,
+          reference: parsed.data.reference,
+          paidOn: dbDate(parsed.data.paidOn),
+          proofKey: proofKeys[i],
+          proofName,
+          proofMime: detected.mime,
+          recordedById: me.id,
+          status: "CONFIRMED",
+          answeredAt: now,
+          employeeNote: "Marked paid and settled in bulk by Payroll/HR with uploaded proof of payment.",
+        },
+        select: { id: true },
+      })
+    )
+  );
+
+  await audit(
+    me.id,
+    "payout.bulk_marked_paid",
+    "PayrollPeriod",
+    period.id,
+    {
+      count: slips.length,
+      totalCents: slips.reduce((t, s) => t + s.netCents, 0),
+      method: parsed.data.method,
+      reference: parsed.data.reference,
+      payoutIds: payouts.map((p) => p.id),
+    },
+    me.organizationId
+  );
+
+  await Promise.all(
+    slips
+      .filter((s) => s.employee.userId)
+      .map((s) =>
+        notify(
+          me.organizationId,
+          [s.employee.userId as string],
+          {
+            title: `Salary paid for ${period.name}: ${formatMoney(s.netCents)}`,
+            body: `${parsed.data.method}${parsed.data.reference ? ` · Ref: ${parsed.data.reference}` : ""} · Proof of payment attached`,
+            href: `/payslips/${s.id}`,
+          },
+          me.id
+        )
+      )
+  );
+
+  revalidatePath("/payroll");
+  revalidatePath(`/payroll/${period.id}`);
+  revalidatePath("/payslips");
+
+  return { ok: `Marked ${slips.length} ${slips.length === 1 ? "person" : "people"} Paid via ${parsed.data.method}.` };
+}

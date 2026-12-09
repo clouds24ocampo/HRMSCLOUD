@@ -9,6 +9,7 @@ import { StampIcon } from "@/components/Icon";
 import { mapUrl } from "@/lib/locale";
 import { loadPersonDays } from "../actions";
 import { PayrollPaidControl, type LatestPayoutInfo } from "../MarkPaidModal";
+import { BulkMarkPaid } from "./BulkMarkPaid";
 
 export type ActivityStampItem = {
   id: string;
@@ -118,6 +119,8 @@ export function PeriodPeopleTable({
   const countSubcontractors = people.filter((p) => p.isSubcontractor).length;
   const countPaid = people.filter((p) => p.latestPayout?.status === "CONFIRMED").length;
   const countPending = people.length - countPaid;
+  // Same set the server pays: not yet Paid and owed more than zero.
+  const unpaid = people.filter((p) => p.latestPayout?.status !== "CONFIRMED" && p.netCents > 0);
 
   return (
     <div className="space-y-4">
@@ -141,6 +144,15 @@ export function PeriodPeopleTable({
           )}
         </div>
         <div className="flex items-center gap-2">
+          {canRecordPayment && unpaid.length > 0 && (
+            <BulkMarkPaid
+              periodId={periodId}
+              periodName={periodName}
+              count={unpaid.length}
+              totalCents={unpaid.reduce((t, p) => t + p.netCents, 0)}
+              defaultDate={today}
+            />
+          )}
           {countPending > 0 && (
             <button
               type="button"
