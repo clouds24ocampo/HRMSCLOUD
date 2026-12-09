@@ -31,6 +31,7 @@ const vitestConfig = {
     },
   },
   test: {
+    isolate: false,
     include: ["hrms/src/**/*.test.ts"],
     exclude: [
       "**/node_modules/**",

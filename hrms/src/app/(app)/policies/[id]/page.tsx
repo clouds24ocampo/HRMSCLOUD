@@ -11,8 +11,9 @@ import { getOrgSettings } from "@/lib/settings";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { SignPolicyForm } from "../PolicyForms";
 import { DualPartySignoffCertificate } from "@/components/DualPartySignoff";
+import { PolicyTranslateViewer } from "@/components/DocumentTranslateButton";
 
-export default async function PolicyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ employee?: string }> }) {
+export default async function PolicyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ employee?: string; lang?: string }> }) {
   const me = await requireUser("/policies");
   const { id } = await params;
   const sp = await searchParams;
@@ -40,23 +41,22 @@ export default async function PolicyPage({ params, searchParams }: { params: Pro
         action={p.requiresSignature ? mySig ? <Badge tone="success">Signed</Badge> : <Badge tone="danger">Not signed</Badge> : <Badge>For reading</Badge>}
       />
 
-      {/* Direct Policy Document Viewer */}
-      {p.storageKey ? (
-        <Card>
+      {/* Direct Policy Document Viewer with 1-Click Tagalog Translation */}
+      <Card className="space-y-4">
+        <PolicyTranslateViewer
+          policyId={p.id}
+          originalBody={p.body}
+          isPdf={Boolean(p.storageKey)}
+          initialLang={sp.lang === "tl" ? "tl" : "en"}
+        />
+        {p.storageKey && (
           <div className="space-y-2">
             <iframe src={`/policies/${p.id}/file`} title={p.title} className="h-[70vh] w-full rounded-xl border border-line bg-white" />
             <a href={`/policies/${p.id}/file`} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-brand hover:underline print:hidden">Open the PDF in a new tab</a>
           </div>
-          <p className="mt-4 break-all text-xs text-muted">Document fingerprint (SHA-256): {p.contentHash}</p>
-        </Card>
-      ) : (
-        <Card className="space-y-4">
-          <div className="whitespace-pre-line text-sm leading-relaxed text-ink font-serif sm:text-base">
-            {p.body}
-          </div>
-          <p className="border-t border-line pt-3 break-all text-xs text-muted">Document fingerprint (SHA-256): {p.contentHash}</p>
-        </Card>
-      )}
+        )}
+        <p className="border-t border-line pt-3 break-all text-xs text-muted">Document fingerprint (SHA-256): {p.contentHash}</p>
+      </Card>
 
       {/* When Signed: Dual-Party Execution Certificate with Left Company Rep & Right Employee Signatory */}
       {mySig ? (

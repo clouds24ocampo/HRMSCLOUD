@@ -327,7 +327,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {/* PENDING INCENTIVES RECOGNITION BANNER */}
       {pendingIncentives.length > 0 && (
-        <section aria-label="Incentives awaiting your acceptance" className="rounded-2xl border-2 border-emerald-500/40 bg-linear-to-r from-emerald-500/10 via-teal-500/10 to-transparent p-5 shadow-sm">
+        <section aria-label="Incentives awaiting your acceptance" className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">

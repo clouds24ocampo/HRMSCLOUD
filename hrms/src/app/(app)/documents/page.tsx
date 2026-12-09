@@ -12,6 +12,7 @@ import { formatMoney } from "@/lib/money";
 import { Badge, Card, EmptyState, PageHeader, inputClass, buttonClass, Stat } from "@/components/ui";
 import { ArchiveDocButton, UploadForm } from "./DocumentForms";
 import { File201 } from "./File201";
+import { DocumentTranslateButton } from "@/components/DocumentTranslateButton";
 import { ensureHandbook } from "@/lib/handbook";
 import { ensurePolicies, POLICY_KIND_LABEL } from "@/lib/policies";
 import { CONTRACT_STATUS_BADGE as STATUS_BADGE } from "@/lib/labels";
@@ -418,7 +419,8 @@ export default async function DocumentsPage({
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <DocumentTranslateButton target={{ kind: "contract", id: c.id, title: c.title }} compact />
                         <Link
                           href={`/contracts/${c.id}`}
                           className="rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink shadow-xs hover:border-brand hover:text-brand transition"
@@ -500,7 +502,7 @@ export default async function DocumentsPage({
                         {POLICY_KIND_LABEL[p.kind]} · version {p.version}{p.fileName ? " · PDF" : ""}{hrPolicies ? ` · signed by ${p._count.signatures} of ${policiesHeadcount}` : ""}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {archivedPolicies ? (
                         <Badge>Archived {p.archivedAt?.toISOString().slice(0, 10)}</Badge>
                       ) : !p.requiresSignature ? (
@@ -510,6 +512,7 @@ export default async function DocumentsPage({
                       ) : (
                         <Badge tone="danger">Not signed</Badge>
                       )}
+                      <DocumentTranslateButton target={{ kind: "policy", id: p.id, title: p.title }} compact />
                       <Link href={`/policies/${p.id}`} className="rounded-lg border border-line px-3 py-1 text-xs font-semibold hover:border-brand hover:text-brand transition">
                         Open
                       </Link>
@@ -608,9 +611,10 @@ export default async function DocumentsPage({
                             {d.category} · {d.fileName} · {size(d.sizeBytes)}{d.expiresOn ? ` · expires ${fmt(d.expiresOn)}` : ""}
                           </p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           {s === "expired" && <Badge tone="danger">Expired</Badge>}
                           {s === "soon" && <Badge tone="warning">Expires soon</Badge>}
+                          <DocumentTranslateButton target={{ kind: "employeeDocument", id: d.id, title: d.title }} compact />
                           <a
                             href={`/documents/${d.id}/file`}
                             target="_blank"
@@ -627,11 +631,12 @@ export default async function DocumentsPage({
                           <summary className="cursor-pointer text-muted">Older versions ({versions.length})</summary>
                           <ul className="mt-1 space-y-1">
                             {versions.map((o) => (
-                              <li key={o.id}>
-                                Version {o.version} · {o.fileName} ·{" "}
+                              <li key={o.id} className="flex flex-wrap items-center gap-2">
+                                <span>Version {o.version} · {o.fileName} ·</span>
                                 <a href={`/documents/${o.id}/file`} target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">
                                   Open
                                 </a>
+                                <DocumentTranslateButton target={{ kind: "employeeDocument", id: o.id, title: `${d.title} (v${o.version})` }} compact />
                               </li>
                             ))}
                           </ul>

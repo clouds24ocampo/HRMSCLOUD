@@ -13,11 +13,14 @@ import { DualPartySignoffCertificate } from "@/components/DualPartySignoff";
 
 export default async function ContractDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ lang?: string }>;
 }) {
   const me = await requireUser("/contracts");
   const { id } = await params;
+  const sp = await searchParams;
   const mine = await getMyEmployee(me);
   const hr = can(me, "contracts.manage");
 
@@ -105,6 +108,7 @@ export default async function ContractDetailPage({
         employeeNo={contract.employee.employeeNo}
         employeeTitle={contract.employee.position?.title ?? null}
         canSign={canSign}
+        initialLang={sp.lang === "tl" ? "tl" : "en"}
       />
 
       {/* Status Notice for HR / Admin when viewing unsigned employee contracts */}

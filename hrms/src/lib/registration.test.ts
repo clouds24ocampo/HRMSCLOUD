@@ -1,31 +1,33 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { prisma } from "@/lib/prisma";
 
-const count = vi.fn();
-vi.mock("@/lib/prisma", () => ({ prisma: { organization: { count } } }));
+const origMulti = process.env.ALLOW_MULTIPLE_ORGS;
 
-async function load(multi: string | undefined) {
+async function load(multi: string | undefined, orgCount: number) {
   vi.resetModules();
   if (multi === undefined) delete process.env.ALLOW_MULTIPLE_ORGS;
   else process.env.ALLOW_MULTIPLE_ORGS = multi;
+
+  const { prisma: freshPrisma } = await import("@/lib/prisma");
+  vi.spyOn(freshPrisma.organization, "count").mockResolvedValue(orgCount);
+  vi.spyOn(prisma.organization, "count").mockResolvedValue(orgCount);
   return (await import("./registration")).registrationOpen;
 }
 
 afterEach(() => {
-  delete process.env.ALLOW_MULTIPLE_ORGS;
-  count.mockReset();
+  if (origMulti === undefined) delete process.env.ALLOW_MULTIPLE_ORGS;
+  else process.env.ALLOW_MULTIPLE_ORGS = origMulti;
+  vi.restoreAllMocks();
 });
 
 describe("registrationOpen", () => {
   it("is open while no company exists", async () => {
-    count.mockResolvedValue(0);
-    expect(await (await load(undefined))()).toBe(true);
+    expect(await (await load(undefined, 0))()).toBe(true);
   });
   it("closes once a company is registered", async () => {
-    count.mockResolvedValue(1);
-    expect(await (await load(undefined))()).toBe(false);
+    expect(await (await load(undefined, 1))()).toBe(false);
   });
   it("stays open with ALLOW_MULTIPLE_ORGS=true (tests only)", async () => {
-    count.mockResolvedValue(5);
-    expect(await (await load("true"))()).toBe(true);
+    expect(await (await load("true", 5))()).toBe(true);
   });
 });

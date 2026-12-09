@@ -168,7 +168,7 @@ export function ClockCard({ state, pause, types, requirePassword, timezone, last
 
   return (
     <section aria-label="Time clock" className="space-y-4">
-      <div className="rounded-3xl border border-line bg-surface p-6 text-ink shadow-sm">
+      <div className="rounded-2xl border border-line bg-surface p-6 text-ink">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium text-muted">{date}</p>
           <span className={`rounded-full px-3 py-1 text-xs font-semibold tabular-nums ${chip[0]}`}>{chip[1]}</span>

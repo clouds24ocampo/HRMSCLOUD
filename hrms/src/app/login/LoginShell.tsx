@@ -13,18 +13,18 @@ export function LoginShell({ startOnStamp, top, bottom, hero }: { startOnStamp: 
   const btn = (k: "signin" | "stamp", text: ReactNode) => (
     <button
       type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-      className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition ${tab === k ? "bg-surface text-brand shadow-sm" : "text-muted hover:text-ink"}`}
+      className={`flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold transition ${tab === k ? "border border-line-strong bg-surface text-brand" : "text-muted hover:text-ink"}`}
     >
       {text}
     </button>
   );
   return (
-    <main className="relative min-h-dvh overflow-hidden bg-[#111110]">
+    <main className="relative min-h-dvh overflow-hidden bg-bg">
       <div className="absolute inset-0">{hero}</div>
-      <section className="pointer-events-none relative z-10 flex min-h-dvh items-center justify-center px-4 pt-24 pb-10 lg:justify-end lg:py-10 lg:pr-[8vw]">
-        <div className="pointer-events-auto w-full max-w-sm rounded-3xl bg-surface/95 p-7 shadow-2xl ring-1 ring-white/10 backdrop-blur-md sm:p-8">
+      <section className="pointer-events-none relative z-10 flex min-h-dvh items-center justify-center px-4 pt-24 pb-24 lg:justify-end lg:py-10 lg:pr-[8vw]">
+        <div className="pointer-events-auto w-full max-w-sm rounded-2xl border border-line-strong bg-surface p-7 sm:p-8">
           {top}
-          <div role="tablist" aria-label="Sign in or time stamp" className="mb-6 flex gap-1 rounded-xl bg-line/50 p-1">
+          <div role="tablist" aria-label="Sign in or time stamp" className="mb-6 flex gap-1 rounded-xl bg-bg p-1">
             {btn("signin", "Sign in")}
             {btn("stamp", <><Icon name="dtr" className={ICON_INLINE} /> Time stamp</>)}
           </div>

@@ -15,7 +15,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   // min-w-0: a wide table inside (it scrolls on its own) must never stretch a grid column past the screen.
-  return <section className={`relative min-w-0 rounded-2xl border border-line bg-surface p-5 shadow-sm ${className}`}>{children}</section>;
+  return <section className={`relative min-w-0 rounded-2xl border border-line bg-surface p-5 ${className}`}>{children}</section>;
 }
 
 export function EmptyState({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
@@ -41,9 +41,9 @@ export function Badge({ tone = "neutral", children }: { tone?: keyof typeof TONE
 }
 
 export function Stat({ label, value, hint, tone, href }: { label: string; value: ReactNode; hint?: string; tone?: keyof typeof TONES; href?: string }) {
-  const box = "min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm";
+  const box = "min-w-0 rounded-2xl border border-line bg-surface p-4";
   return (
-    <div className={href ? `${box} relative transition hover:border-brand hover:shadow-md` : box}>
+    <div className={href ? `${box} relative transition hover:border-brand` : box}>
       {href && <Link href={href} aria-label={`${label}: see the list`} className="absolute inset-0 z-10 rounded-2xl" />}
       <p className="text-sm text-muted">{label}</p>
       <p className="mt-1 text-2xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">{value}</p>
@@ -53,7 +53,7 @@ export function Stat({ label, value, hint, tone, href }: { label: string; value:
 }
 
 export const inputClass =
-  "mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-base text-ink shadow-sm placeholder:text-muted focus:border-brand";
+  "mt-1 block w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-base text-ink placeholder:text-muted focus:border-brand";
 export const buttonClass =
-  "rounded-lg bg-brand px-4 py-2.5 font-semibold text-brand-ink shadow-md shadow-brand/30 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60";
-export const ghostClass = "rounded-lg border border-line px-3 py-1.5 text-sm font-medium transition hover:bg-bg active:scale-95";
+  "min-h-11 rounded-lg bg-brand px-4 py-2.5 font-semibold text-brand-ink transition hover:brightness-110 disabled:opacity-60";
+export const ghostClass = "rounded-lg border border-line px-3 py-1.5 text-sm font-medium transition hover:bg-bg";

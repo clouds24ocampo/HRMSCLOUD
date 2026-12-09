@@ -2,6 +2,7 @@
 
 import { useKeptForm } from "@/components/useKeptForm";
 import { Badge } from "@/components/ui";
+import { DocumentTranslateButton } from "@/components/DocumentTranslateButton";
 import { upload201 } from "./actions";
 
 export type Item201 = { title: string; required: boolean; hint: string; doc: { id: string; version: number; uploadedOn: string } | null };
@@ -19,7 +20,12 @@ function Row({ employeeId, item, required }: { employeeId: string; item: Item201
           </p>
           <p className="text-xs text-muted">{item.hint}{item.doc ? ` · version ${item.doc.version}, ${item.doc.uploadedOn}` : ""}</p>
         </div>
-        {item.doc && <a href={`/documents/${item.doc.id}/file`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium transition hover:bg-bg">Open</a>}
+        {item.doc && (
+          <div className="flex flex-wrap items-center gap-2">
+            <DocumentTranslateButton target={{ kind: "employeeDocument", id: item.doc.id, title: item.title }} compact />
+            <a href={`/documents/${item.doc.id}/file`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium transition hover:bg-bg">Open</a>
+          </div>
+        )}
       </div>
       <form {...f.formProps} encType="multipart/form-data" className="mt-2 flex flex-wrap items-center gap-2">
         <label htmlFor={id} className="sr-only">File for {item.title}</label>

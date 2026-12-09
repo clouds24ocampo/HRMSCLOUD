@@ -10,6 +10,7 @@ import { getOrgSettings } from "@/lib/settings";
 import { formatDay, keyOfDbDate } from "@/lib/time";
 import { formatMoney } from "@/lib/money";
 import { Badge, Card, EmptyState, PageHeader, Stat } from "@/components/ui";
+import { DocumentTranslateButton } from "@/components/DocumentTranslateButton";
 import { GenerateContractForm, type EmployeeOption } from "./ContractForms";
 import type { ContractTemplateKey } from "@/lib/contract-templates";
 
@@ -238,12 +239,15 @@ export default async function ContractsPage({
                     {c.employee.firstName} {c.employee.lastName}{" "}
                     <span className="text-xs text-muted">· {c.employee.employeeNo} · {c.employee.position?.title ?? "Staff"}</span>
                   </p>
-                  <Link
-                    href={`/contracts/${c.id}`}
-                    className="block rounded-lg border border-line bg-surface px-3 py-2 text-center text-sm font-semibold text-ink shadow-sm transition hover:border-brand hover:text-brand"
-                  >
-                    View Document →
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <DocumentTranslateButton target={{ kind: "contract", id: c.id, title: c.title }} compact />
+                    <Link
+                      href={`/contracts/${c.id}`}
+                      className="flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-center text-sm font-semibold text-ink shadow-sm transition hover:border-brand hover:text-brand"
+                    >
+                      View Document →
+                    </Link>
+                  </div>
                 </li>
               );
             })}
@@ -289,12 +293,15 @@ export default async function ContractsPage({
                         <Badge tone={b.tone}>{b.label}</Badge>
                       </td>
                       <td className="w-px whitespace-nowrap px-4 py-3 text-right">
-                        <Link
-                          href={`/contracts/${c.id}`}
-                          className="inline-block whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-brand hover:text-brand transition shadow-sm"
-                        >
-                          View Document →
-                        </Link>
+                        <div className="inline-flex items-center gap-2">
+                          <DocumentTranslateButton target={{ kind: "contract", id: c.id, title: c.title }} compact />
+                          <Link
+                            href={`/contracts/${c.id}`}
+                            className="inline-block whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-brand hover:text-brand transition shadow-sm"
+                          >
+                            View Document →
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   );

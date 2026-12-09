@@ -73,6 +73,7 @@ export function ContractBookView({
   employeeNo,
   employeeTitle,
   canSign,
+  initialLang = "en",
 }: {
   contractId: string;
   title: string;
@@ -85,6 +86,7 @@ export function ContractBookView({
   employeeNo: string | null;
   employeeTitle: string | null;
   canSign: boolean;
+  initialLang?: "en" | "tl";
 }) {
   let employeeSignatureImage: string | null = null;
   let isAuthenticated = false;
@@ -139,6 +141,7 @@ export function ContractBookView({
       signAction={handleSign}
       allowSigning={canSign}
       signButtonText="Sign Contract with Password Authentication"
+      initialLang={initialLang}
     />
   );
 }

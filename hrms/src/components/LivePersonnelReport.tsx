@@ -232,7 +232,7 @@ export function LivePersonnelReport({
   return (
     <section
       aria-label="Live Personnel Report"
-      className="overflow-hidden rounded-3xl border-2 border-brand/20 bg-surface shadow-xl shadow-brand/5"
+      className="overflow-hidden rounded-2xl border border-line bg-surface"
     >
       {/* Top Header Banner */}
       <div className="relative border-b border-line bg-linear-to-r from-brand/10 via-brand/5 to-surface px-6 py-5">
@@ -660,7 +660,7 @@ export function LivePersonnelReport({
                     <div className="flex items-start gap-3">
                       {/* Avatar initials with status dot */}
                       <div className="relative shrink-0">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-linear-to-br from-brand/10 to-brand/20 text-sm font-bold text-brand shadow-inner">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/15 text-sm font-bold text-brand">
                           {getInitials(item.name)}
                         </div>
                         <span

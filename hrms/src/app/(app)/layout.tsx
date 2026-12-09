@@ -18,6 +18,7 @@ import { getOrgSettings } from "@/lib/settings";
 import { dayKey, keyOfDbDate } from "@/lib/time";
 import { birthdayInfo } from "@/lib/birthday";
 import { BirthdayGreeting } from "@/components/BirthdayGreeting";
+import { LanguageProvider, LanguageToggleButton } from "@/components/LanguageProvider";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getUser();
@@ -49,21 +50,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const mobilePrimary = canAccessPath(user.role.key, user.perms, "/leave") ? MOBILE_PRIMARY : ["/dashboard", "/dtr", "/schedule", "/payslips"];
 
   return (
+    <LanguageProvider>
     <div className="flex min-h-dvh">
       <Nav groups={groups} primary={mobilePrimary} companyName={user.organization.name} />
       <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
-        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-line/60 bg-surface/80 px-4 py-2.5 backdrop-blur-xl shadow-[0_2px_12px_-2px_rgba(15,23,42,0.03)] sm:px-8">
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5 sm:px-8">
           <div className="min-w-0">
             <Link href="/profile" className="block truncate font-semibold hover:text-brand hover:underline transition-colors" title="My profile">{user.name}</Link>
             <p className="truncate text-xs text-muted">{user.organization.name} · {user.role.name}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <LanguageToggleButton />
             <HeaderBadges key={`${unread}-${unreadChat}`} unread={unread} chat={unreadChat} />
-            <Link href="/change-password" className="hidden rounded-xl border border-line/60 bg-surface/60 px-3 py-1.5 text-xs font-semibold text-muted backdrop-blur-md transition-all hover:bg-surface hover:text-ink hover:border-line sm:block shadow-2xs">
+            <Link href="/change-password" className="hidden min-h-11 items-center rounded-lg border border-line px-3 text-xs font-semibold text-muted transition-colors hover:border-line-strong hover:text-ink sm:inline-flex">
               Change password
             </Link>
             <form action={logout}>
-              <button className="whitespace-nowrap rounded-xl border border-line/60 bg-surface/60 px-3 py-1.5 text-xs font-semibold text-ink backdrop-blur-md transition-all hover:bg-surface active:scale-95 shadow-2xs">
+              <button className="min-h-11 whitespace-nowrap rounded-lg border border-line px-3 text-xs font-semibold text-ink transition-colors hover:border-line-strong">
                 Sign out
               </button>
             </form>
@@ -81,13 +84,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {missing > 0 && (
           <aside aria-label="201 file reminder" className="print:hidden flex flex-wrap items-center justify-between gap-2 border-b border-danger/30 bg-danger/10 px-4 py-2.5 text-sm sm:px-8">
             <span><span className="font-semibold text-danger">Your 201 file is incomplete.</span> {missing} required document{missing === 1 ? " is" : "s are"} still missing.</span>
-            <Link href="/documents#file201" className="rounded-lg bg-danger px-3 py-1.5 font-semibold text-white transition active:scale-95">Upload now</Link>
+            <Link href="/documents#file201" className="inline-flex min-h-11 items-center rounded-lg bg-danger px-3 font-semibold text-bg">Upload now</Link>
           </aside>
         )}
         {toSign > 0 && (
           <aside aria-label="Policies reminder" className="print:hidden flex flex-wrap items-center justify-between gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2.5 text-sm sm:px-8">
             <span><span className="font-semibold text-warning">{toSign} {toSign === 1 ? "policy" : "policies"} to read and sign.</span> User agreement, terms and privacy policies.</span>
-            <Link href="/policies" className="rounded-lg border border-warning/50 px-3 py-1.5 font-semibold text-warning transition hover:bg-warning/10">Open policies</Link>
+            <Link href="/policies" className="inline-flex min-h-11 items-center rounded-lg border border-warning/50 px-3 font-semibold text-warning transition hover:bg-warning/10">Open policies</Link>
           </aside>
         )}
         {pendingMemos > 0 && (
@@ -98,7 +101,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               </span>{" "}
               Review and sign with R.A. 8792 legal consent.
             </span>
-            <Link href="/profile?tab=memos" className="rounded-lg border border-amber-500/50 px-3 py-1.5 font-semibold text-amber-800 dark:text-amber-200 transition hover:bg-amber-500/15">
+            <Link href="/profile?tab=memos" className="inline-flex min-h-11 items-center rounded-lg border border-amber-500/50 px-3 font-semibold text-amber-800 dark:text-amber-200 transition hover:bg-amber-500/15">
               Open Memos &amp; Discipline
             </Link>
           </aside>
@@ -109,5 +112,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <CallManager />
       </div>
     </div>
+    </LanguageProvider>
   );
 }

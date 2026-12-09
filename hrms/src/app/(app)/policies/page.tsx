@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { getMyEmployee } from "@/lib/employees";
 import { ensurePolicies, POLICY_KIND_LABEL } from "@/lib/policies";
 import { Badge, Card, EmptyState, PageHeader, buttonClass, inputClass } from "@/components/ui";
+import { DocumentTranslateButton } from "@/components/DocumentTranslateButton";
 import { ArchivePolicyButton, PublishPolicyForm, RestorePolicyButton } from "./PolicyForms";
 
 export default async function PoliciesPage({ searchParams }: { searchParams: Promise<{ employee?: string; view?: string }> }) {
@@ -68,8 +69,9 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
                   <Link href={`/policies/${p.id}${own ? "" : `?employee=${employeeId}`}`} className="font-semibold hover:underline">{p.title}</Link>
                   <p className="text-sm text-muted">{POLICY_KIND_LABEL[p.kind]} · version {p.version}{p.fileName ? " · PDF" : ""}{hr ? ` · signed by ${p._count.signatures} of ${headcount}` : ""}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {archived ? <Badge>Archived {p.archivedAt?.toISOString().slice(0, 10)}</Badge> : !p.requiresSignature ? <Badge>For reading</Badge> : p.signatures.length ? <Badge tone="success">Signed {p.signatures[0].createdAt.toISOString().slice(0, 10)}</Badge> : <Badge tone="danger">Not signed</Badge>}
+                  <DocumentTranslateButton target={{ kind: "policy", id: p.id, title: p.title }} compact />
                   {hr && (archived ? <RestorePolicyButton id={p.id} /> : <ArchivePolicyButton id={p.id} />)}
                 </div>
               </li>

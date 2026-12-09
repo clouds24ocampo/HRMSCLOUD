@@ -10,7 +10,7 @@ export function Field({ label, id, ...props }: { label: string } & ComponentProp
       <input
         name={id}
         {...props}
-        className="mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-base text-ink shadow-sm placeholder:text-muted focus:border-brand"
+        className="mt-1 block w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-base text-ink placeholder:text-muted focus:border-brand"
       />
     </label>
   );
@@ -21,7 +21,7 @@ export function SubmitButton({ pending, disabled = false, children }: { pending:
     <button
       type="submit"
       disabled={pending || disabled}
-      className="w-full rounded-lg bg-brand px-4 py-2.5 font-semibold text-brand-ink shadow-md shadow-brand/30 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+      className="min-h-11 w-full rounded-lg bg-brand px-4 py-2.5 font-semibold text-brand-ink transition hover:brightness-110 disabled:opacity-60"
     >
       {pending ? "Please wait…" : children}
     </button>

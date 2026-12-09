@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useTransition } from "react";
 import { Badge } from "@/components/ui";
 import { getPageIntervalDateTime } from "@/components/DualPartySignoff";
+import { useLanguage } from "@/components/LanguageProvider";
 
 export type BookPage = {
   id: string;
@@ -41,6 +42,7 @@ export function BookReader({
   signAction,
   allowSigning = false,
   signButtonText = "Sign All Pages via E-Signature",
+  initialLang = "en",
 }: {
   title: string;
   subtitle?: string;
@@ -52,9 +54,21 @@ export function BookReader({
   signAction?: (formData: FormData) => Promise<{ error?: string; success?: boolean }>;
   allowSigning?: boolean;
   signButtonText?: string;
+  initialLang?: "en" | "tl";
 }) {
+  const { lang: systemLang } = useLanguage();
+  const [prevSystemLang, setPrevSystemLang] = useState(systemLang);
   const [currentPage, setCurrentPage] = useState(0);
+  const [docLang, setDocLang] = useState<"en" | "tl">(initialLang === "tl" || systemLang === "tl" ? "tl" : "en");
+  const [translatedDocTitle, setTranslatedDocTitle] = useState<string | null>(null);
+  const [translatedPages, setTranslatedPages] = useState<Record<string, { title: string; content: string }>>({});
+  const [failedPages, setFailedPages] = useState<Record<string, string>>({});
   const [showSignModal, setShowSignModal] = useState(false);
+
+  if (prevSystemLang !== systemLang) {
+    setPrevSystemLang(systemLang);
+    setDocLang(systemLang);
+  }
   const [password, setPassword] = useState("");
   const [signedName, setSignedName] = useState(signatureData?.employeeSignedName || "");
   const [hasDrawn, setHasDrawn] = useState(false);
@@ -71,6 +85,68 @@ export function BookReader({
 
   const current = safePages[currentPage] || safePages[0];
   const progressPercent = Math.round(((currentPage + 1) / safePages.length) * 100);
+  const translatedCurrent = docLang === "tl" ? translatedPages[current.id] : undefined;
+  const translateError = docLang === "tl" ? failedPages[current.id] ?? null : null;
+  const translatingPage = docLang === "tl" && !translatedCurrent && !translateError;
+  const displayDocTitle = docLang === "tl" && translatedDocTitle ? translatedDocTitle : title;
+  const displayPageTitle = translatedCurrent?.title ?? current.title;
+  const displayPageContent = translatedCurrent?.content ?? current.content;
+
+  // Automatically translate the visible page whenever Tagalog mode is enabled
+  useEffect(() => {
+    if (docLang !== "tl") return;
+    if (translatedPages[current.id] || failedPages[current.id]) return;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await fetch("/api/translate/document", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: "text",
+            title: current.title,
+            text: current.content,
+          }),
+        });
+        if (!res.ok) {
+          if (!cancelled) {
+            setFailedPages((prev) => ({ ...prev, [current.id]: "Could not translate right now. Showing English." }));
+          }
+          return;
+        }
+        const data = (await res.json()) as { title?: string; content?: string; translated?: boolean };
+        if (cancelled) return;
+        setTranslatedPages((prev) => ({
+          ...prev,
+          [current.id]: {
+            title: data.title || current.title,
+            content: data.content || current.content,
+          },
+        }));
+        if (!translatedDocTitle) {
+          const titleRes = await fetch("/api/translate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ texts: [title] }),
+          });
+          if (titleRes.ok && !cancelled) {
+            const titleData = (await titleRes.json()) as { translations?: string[] };
+            if (titleData.translations?.[0]) setTranslatedDocTitle(titleData.translations[0]);
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setFailedPages((prev) => ({ ...prev, [current.id]: "Translation failed offline. Showing English." }));
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [docLang, current.id, current.title, current.content, translatedPages, failedPages, translatedDocTitle, title]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -191,13 +267,34 @@ export function BookReader({
             📖
           </span>
           <div>
-            <h3 className="text-sm font-bold text-ink">{title}</h3>
+            <h3 className="text-sm font-bold text-ink">{displayDocTitle}</h3>
             {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
           </div>
         </div>
 
         {/* Page Switcher & Controls */}
         <div className="flex flex-wrap items-center gap-2">
+          {/* 1-Click English <-> Tagalog Toggle */}
+          <button
+            type="button"
+            data-no-translate
+            aria-pressed={docLang === "tl"}
+            onClick={() => setDocLang((prev) => (prev === "en" ? "tl" : "en"))}
+            className={`rounded-xl border px-3 py-1.5 text-xs font-bold shadow-xs transition flex items-center gap-1.5 ${
+              docLang === "tl"
+                ? "border-brand bg-brand/10 text-brand hover:bg-brand/15"
+                : "border-line bg-bg text-ink hover:border-brand hover:text-brand"
+            }`}
+          >
+            <span aria-hidden="true">{docLang === "tl" ? "🇵🇭" : "🌐"}</span>
+            <span>
+              {translatingPage
+                ? "Translating to Tagalog…"
+                : docLang === "tl"
+                ? "Tagalog · Show English"
+                : "Translate to Tagalog"}
+            </span>
+          </button>
           {/* Chapter Selector Dropdown */}
           <select
             value={currentPage}
@@ -293,18 +390,26 @@ export function BookReader({
         </div>
 
         {/* Current Chapter Content */}
-        <article className="min-h-[420px] space-y-6">
+        <article className="min-h-[420px] space-y-6" data-no-translate>
+          {docLang === "tl" && (
+            <div data-no-translate className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand/25 bg-brand/5 px-3.5 py-2 text-xs text-brand">
+              <span className="font-semibold">
+                🇵🇭 {translatingPage ? "Isinasalin sa Tagalog ang pahinang ito…" : "Salin sa Tagalog (Para sa malinaw na pagbabasa · ang orihinal na Ingles ang opisyal na tala)"}
+              </span>
+              {translateError && <span className="text-danger">{translateError}</span>}
+            </div>
+          )}
           <header className="space-y-1">
             <span className="text-xs font-bold uppercase tracking-widest text-muted">
               {current.sortOrder ? `Section ${current.sortOrder}` : `Chapter ${currentPage + 1}`}
             </span>
             <h2 className="text-2xl sm:text-3xl font-serif font-black tracking-tight text-ink">
-              {current.title}
+              {displayPageTitle}
             </h2>
           </header>
 
           <div className="whitespace-pre-wrap font-serif text-base leading-relaxed text-ink/90 sm:text-lg">
-            {current.content}
+            {displayPageContent}
           </div>
         </article>
 

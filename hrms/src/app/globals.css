@@ -7,6 +7,7 @@
   --ink: #0f172a;
   --muted: #64748b;
   --line: #e2e8f0;
+  --line-strong: #cbd5e1;
   --brand: #4f46e5;
   --brand-ink: #ffffff;
   --success: #16a34a;
@@ -20,12 +21,50 @@
   --halo: #eef0ff;
 }
 
+/* QCC brand tokens: copied from web-studio/design/tokens.css. Applied by data-theme="qcc" on <html> (src/app/layout.tsx). */
+[data-theme="qcc"] {
+  --ds-bg: #050816;
+  --ds-surface: #0b1226;
+  --ds-surface-sunken: #030511;
+  --ds-border: #1b2644;
+  --ds-border-strong: #2d3b66;
+  --ds-text: #f4f1e8;
+  --ds-text-muted: #a8b0c6;
+  --ds-text-faint: #6f7a99;
+  --ds-accent: #e0b04a;
+  --ds-accent-hover: #f0c765;
+  --ds-accent-contrast: #1a1405;
+  --ds-focus: #7cb4ff;
+  --ds-danger: #ff6b5e;
+  --ds-silver: #d9dde8;
+  --ds-sigil-green: #34d058;
+  --ds-sigil-yellow: #f5d142;
+
+  /* Map the app's own tokens onto the brand, so every component restyles itself. */
+  --bg: var(--ds-bg);
+  --surface: var(--ds-surface);
+  --ink: var(--ds-text);
+  --muted: var(--ds-text-muted);
+  --line: var(--ds-border);
+  --line-strong: var(--ds-border-strong);
+  --brand: var(--ds-accent);
+  --brand-ink: var(--ds-accent-contrast);
+  --success: var(--ds-sigil-green);
+  --warning: var(--ds-sigil-yellow);
+  --danger: var(--ds-danger);
+  color-scheme: dark;
+}
+
+/* Tailwind's dark: variant follows the brand scope (the page is always dark here), not the OS setting. */
+@custom-variant dark (&:where([data-theme="qcc"], [data-theme="qcc"] *));
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-brand: var(--brand);
   --color-brand-ink: var(--brand-ink);
   --color-success: var(--success);
@@ -45,9 +84,19 @@ body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
+/* Cinzel for headings only; body, tables and forms stay in the sans font. */
+[data-theme="qcc"] :is(h1, h2) { font-family: var(--font-display), Georgia, serif; letter-spacing: 0.01em; }
+
+/* Gold is a light colour: any control that was "brand with white text" gets the dark brand ink so it passes AA. */
+[data-theme="qcc"] .bg-brand.text-white,
+[data-theme="qcc"] .bg-brand .text-white { color: var(--brand-ink); }
+
+/* Login hero without WebGL shows the flat photo, whose near-black backdrop is not the brand navy: fade its edges into the page. */
+[data-theme="qcc"] .sh-fallback { mask-image: radial-gradient(closest-side, #000 72%, transparent 100%); }
+
 /* Visible keyboard focus everywhere. */
 :focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--ds-focus, var(--brand));
   outline-offset: 2px;
 }
 

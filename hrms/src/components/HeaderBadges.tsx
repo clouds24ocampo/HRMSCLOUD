@@ -6,7 +6,7 @@ import { GlassIcon3D } from "@/components/GlassIcon3D";
 
 const Badge = ({ n }: { n: number }) =>
   n > 0 ? (
-    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white shadow-xs">{n > 9 ? "9+" : n}</span>
+    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-bg">{n > 9 ? "9+" : n}</span>
   ) : null;
 
 // The chat and notification icons in the header. The page gives the first numbers; after that they update on their own
@@ -47,11 +47,11 @@ export function HeaderBadges({ unread: u0, chat: c0 }: { unread: number; chat: n
 
   return (
     <>
-      <Link href="/chat" aria-label={chat ? `Chat, ${chat} unread` : "Chat"} className="relative flex items-center justify-center p-1 rounded-xl transition-transform hover:scale-105 active:scale-95">
+      <Link href="/chat" aria-label={chat ? `Chat, ${chat} unread` : "Chat"} className="relative flex min-h-11 min-w-11 items-center justify-center rounded-lg">
         <GlassIcon3D name="chat" size="sm" active={chat > 0} />
         <Badge n={chat} />
       </Link>
-      <Link href="/notifications" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} className="relative flex items-center justify-center p-1 rounded-xl transition-transform hover:scale-105 active:scale-95">
+      <Link href="/notifications" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} className="relative flex min-h-11 min-w-11 items-center justify-center rounded-lg">
         <GlassIcon3D name="notification" size="sm" active={unread > 0} />
         <Badge n={unread} />
       </Link>

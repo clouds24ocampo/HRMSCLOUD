@@ -96,11 +96,12 @@ export function JamaiTeamConnector() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-500"
+          className="fixed bottom-20 right-3 md:bottom-5 md:right-5 z-50 flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-brand px-3 py-2.5 sm:px-4 text-xs font-semibold text-brand-ink transition hover:brightness-110"
+          aria-label="J.A.M.A.I team connector"
           title="Connected to J.A.M.A.I — All 19 Corporate AIs + Philippine Labor Code (PD 442) & Payroll Intelligence"
         >
-          <Bot className="h-4 w-4" />
-          <span>J.A.M.A.I · 19 AIs</span>
+          <Bot className="h-5 w-5 sm:h-4 sm:w-4" />
+          <span className="hidden sm:inline">J.A.M.A.I · 19 AIs</span>
         </button>
       )}
 
