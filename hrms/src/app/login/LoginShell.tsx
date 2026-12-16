@@ -19,9 +19,9 @@ export function LoginShell({ startOnStamp, top, bottom, hero }: { startOnStamp: 
     </button>
   );
   return (
-    <main className="relative min-h-dvh overflow-hidden bg-bg">
-      <div className="absolute inset-0">{hero}</div>
-      <section className="pointer-events-none relative z-10 flex min-h-dvh items-center justify-center px-4 pt-24 pb-24 lg:justify-end lg:py-10 lg:pr-[8vw]">
+    <main className="relative min-h-dvh bg-bg lg:overflow-hidden">
+      <div className="absolute inset-0 hidden lg:block">{hero}</div>
+      <section className="pointer-events-none relative z-10 flex min-h-dvh items-start justify-center overflow-y-auto px-4 py-6 lg:items-center lg:justify-end lg:py-10 lg:pr-[8vw]">
         <div className="pointer-events-auto w-full max-w-sm rounded-2xl border border-line-strong bg-surface p-7 sm:p-8">
           {top}
           <div role="tablist" aria-label="Sign in or time stamp" className="mb-6 flex gap-1 rounded-xl bg-bg p-1">

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
-import { createSession, deleteSession } from "@/lib/session";
+import { createSoleSession, deleteSession } from "@/lib/session";
 import { isCookieSecure, SESSION_COOKIE } from "@/lib/auth";
 import { isLimited, LOGIN_MAX_TRIES, recordHit, recordLoginFailure } from "@/lib/rate-limit";
 import { ANON_LOCKED, anonLockMessage, clearWrongPasswords, recordWrongPassword } from "@/lib/account-lock";
@@ -63,7 +63,7 @@ async function inner(_: FormState, form: FormData): Promise<FormState> {
   }
 
   await clearWrongPasswords(user.id);
-  const { token, expiresAt } = await createSession(user.id);
+  const { token, expiresAt, revoked } = await createSoleSession(user.id);
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -71,7 +71,7 @@ async function inner(_: FormState, form: FormData): Promise<FormState> {
     path: "/",
     expires: expiresAt,
   });
-  await audit(user.id, "portal.login", "User", user.id, undefined, user.organizationId);
+  await audit(user.id, "portal.login", "User", user.id, { otherSessionsRevoked: revoked }, user.organizationId);
   redirect("/apply");
 }
 

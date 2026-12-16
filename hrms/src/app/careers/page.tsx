@@ -2,7 +2,10 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { getUser } from "@/lib/auth";
 import { homeFor } from "@/lib/roles";
+import { redirect } from "next/navigation";
 import { careersOrg, openJobs } from "@/lib/applicants";
+import { isDbDown } from "@/lib/db-health";
+import { orgContext } from "@/lib/tenant";
 import { CareersBoard } from "./CareersBoard";
 
 const STEPS = [
@@ -16,8 +19,16 @@ export const metadata = { title: "Careers" };
 
 export default async function CareersPage() {
   const me = await getUser(); // staff and applicants may look at the page too; it never redirects
-  const org = await careersOrg();
-  const jobs = org ? await openJobs(org.id) : [];
+  let org: Awaited<ReturnType<typeof careersOrg>> = null;
+  let jobs: Awaited<ReturnType<typeof openJobs>> = [];
+  try {
+    org = await careersOrg();
+    if (org) orgContext.enterWith(org.id);
+    jobs = org ? await openJobs(org.id) : [];
+  } catch (e) {
+    if (isDbDown(e)) redirect("/unavailable");
+    throw e;
+  }
   const applicant = me?.role.key === "APPLICANT";
   return (
     <div className="min-h-dvh bg-white text-slate-900">

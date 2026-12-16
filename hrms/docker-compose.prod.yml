@@ -30,6 +30,7 @@ services:
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
       APP_URL: https://${DOMAIN}
       COOKIE_SECURE: "true"
+      TOTP_KEY: ${TOTP_KEY:?set TOTP_KEY in .env.production}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-8}
       REGISTER_LIMIT_PER_HOUR: ${REGISTER_LIMIT_PER_HOUR:-10}
       APPLICANT_LIMIT_PER_HOUR: ${APPLICANT_LIMIT_PER_HOUR:-30}

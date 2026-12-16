@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+import { openSecret, sealSecret, totpCode, totpMatches } from "./totp";
+
+// RFC 6238 SHA-1 test vector. Secret is the ASCII string "12345678901234567890".
+const RFC_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+
+describe("totp", () => {
+  it("matches the RFC vector for 59 seconds", () => {
+    expect(totpCode(RFC_SECRET, 59_000)).toBe("287082");
+  });
+  it("accepts the current code and the next step, and rejects a wrong one", () => {
+    const now = 1_700_000_000_000;
+    expect(totpMatches(RFC_SECRET, totpCode(RFC_SECRET, now), now)).toBe(true);
+    expect(totpMatches(RFC_SECRET, totpCode(RFC_SECRET, now + 30_000), now)).toBe(true);
+    expect(totpMatches(RFC_SECRET, "000000", now)).toBe(false);
+  });
+  it("seals a secret so it can be opened again", () => {
+    const sealed = sealSecret(RFC_SECRET);
+    expect(sealed).not.toContain(RFC_SECRET);
+    expect(openSecret(sealed)).toBe(RFC_SECRET);
+  });
+});

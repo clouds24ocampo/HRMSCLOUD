@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
+import { mfaPending } from "@/lib/mfa";
 import { can, canAccessPath } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { getMyEmployee } from "@/lib/employees";
@@ -22,7 +23,7 @@ const DocRequestSchema = z.discriminatedUnion("kind", [
 
 export async function POST(req: Request) {
   const me = await getUser();
-  if (!me || me.mustChangePassword) {
+  if (!me || me.mustChangePassword || mfaPending(me)) {
     return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
   }
   if (!canAccessPath(me.role.key, me.perms, "/documents")) {

@@ -10,6 +10,7 @@
  */
 
 import * as React from "react"
+import { applyTheme } from "@/components/ThemeToggle"
 
 /* ────────────────────────────────────────────────────────────────────
    Engine (WebGL2 GPGPU particles)
@@ -1425,6 +1426,13 @@ export default function SculptureHero(props: SculptureHeroProps) {
   const touchedRef = React.useRef(false)
 
   const [mode, setMode] = React.useState<"light" | "dark">(theme)
+  React.useEffect(() => {
+    const sync = () => setMode(document.documentElement.dataset.mode === "day" ? "light" : "dark")
+    sync()
+    const obs = new MutationObserver(sync)
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] })
+    return () => obs.disconnect()
+  }, [])
   const [glOn, setGlOn] = React.useState(false)
   const [swap, setSwap] = React.useState(false)
   const [touched, setTouched] = React.useState(false)
@@ -1641,7 +1649,7 @@ export default function SculptureHero(props: SculptureHeroProps) {
             ))}
             {themeToggle && (
               <li className="sh-keep">
-                <button type="button" className="sh-theme" aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setMode(dark ? "light" : "dark")}>
+                <button type="button" className="sh-theme" aria-label={dark ? "Switch to day mode" : "Switch to night mode"} onClick={() => applyTheme(dark ? "day" : "night")}>
                   {dark ? <SunIcon /> : <MoonIcon />}
                 </button>
               </li>

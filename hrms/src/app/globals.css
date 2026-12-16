@@ -55,8 +55,29 @@
   color-scheme: dark;
 }
 
-/* Tailwind's dark: variant follows the brand scope (the page is always dark here), not the OS setting. */
-@custom-variant dark (&:where([data-theme="qcc"], [data-theme="qcc"] *));
+/* Day mode: same brand, paper background. One click sets data-mode on <html>. */
+[data-theme="qcc"][data-mode="day"] {
+  --ds-bg: #f6f3ea;
+  --ds-surface: #fffcf7;
+  --ds-surface-sunken: #efeae0;
+  --ds-border: #e3d9c4;
+  --ds-border-strong: #c9bda4;
+  --ds-text: #1c160c;
+  --ds-text-muted: #5e5648;
+  --ds-text-faint: #8a7d68;
+  --ds-accent: #8a5e12;
+  --ds-accent-hover: #6f4b0e;
+  --ds-accent-contrast: #fffdf8;
+  --ds-focus: #1d4f91;
+  --ds-danger: #b42318;
+  --ds-silver: #4a4338;
+  --ds-sigil-green: #157a32;
+  --ds-sigil-yellow: #a15c07;
+  color-scheme: light;
+}
+
+/* Tailwind's dark: variant follows night mode, not the OS setting. */
+@custom-variant dark (&:where([data-mode="night"], [data-mode="night"] *));
 
 @theme inline {
   --color-bg: var(--bg);
@@ -83,6 +104,9 @@ body {
   color: var(--ink);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
+
+/* Signed-in pages put the switch in the header, so the corner button stays off. */
+body:has([data-app-chrome]) .theme-float { display: none; }
 
 /* Cinzel for headings only; body, tables and forms stay in the sans font. */
 [data-theme="qcc"] :is(h1, h2) { font-family: var(--font-display), Georgia, serif; letter-spacing: 0.01em; }

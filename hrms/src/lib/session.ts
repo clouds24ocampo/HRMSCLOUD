@@ -6,13 +6,22 @@ import { effectivePerms } from "@/lib/permissions";
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const ttlMs = () => config.sessionTtlHours * 3600_000;
 
-export async function createSession(userId: string) {
+export async function createSession(userId: string, mfaVerified = true) {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + ttlMs());
   await prisma.session.create({
-    data: { tokenHash: hash(token), userId, expiresAt },
+    data: { tokenHash: hash(token), userId, expiresAt, mfaVerified },
   });
   return { token, expiresAt };
+}
+
+// Sign-in keeps only this device. A stolen older cookie stops working the moment the real user signs in again.
+export async function createSoleSession(userId: string, mfaVerified = true) {
+  const created = await createSession(userId, mfaVerified);
+  const revoked = await prisma.session.deleteMany({
+    where: { userId, tokenHash: { not: hash(created.token) } },
+  });
+  return { ...created, revoked: revoked.count };
 }
 
 // Returns the active user + role, or null if token unknown/expired/disabled.
@@ -23,7 +32,15 @@ export async function findSession(token: string) {
   });
   if (!s || s.expiresAt < new Date() || !s.user.active) return null;
   // Itemized access: what the role gives, plus what was added for this account, minus what was taken away.
-  return { ...s.user, perms: effectivePerms(s.user.role, s.user.grants, s.user.revokes) as ReadonlySet<string> };
+  return {
+    ...s.user,
+    mfaVerified: s.mfaVerified,
+    perms: effectivePerms(s.user.role, s.user.grants, s.user.revokes) as ReadonlySet<string>,
+  };
+}
+
+export async function markMfaVerified(token: string) {
+  await prisma.session.updateMany({ where: { tokenHash: hash(token) }, data: { mfaVerified: true } });
 }
 
 // The password check before a time stamp. The unlock lives on the session, lasts a short window and is used once.

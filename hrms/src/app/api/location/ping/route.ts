@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getUser } from "@/lib/auth";
+import { mfaPending } from "@/lib/mfa";
 import { getMyEmployee } from "@/lib/employees";
 import { getOrgSettings } from "@/lib/settings";
 import { dayKey } from "@/lib/time";
@@ -26,7 +27,7 @@ const pingSchema = z.object({
  */
 export async function POST(request: Request) {
   const me = await getUser();
-  if (!me) {
+  if (!me || mfaPending(me)) {
     return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
   }
 

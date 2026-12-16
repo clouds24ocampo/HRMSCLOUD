@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
+import { mfaPending } from "@/lib/mfa";
 import { lookupTagalog, shouldSkipTranslation } from "@/lib/i18n-tl";
 import { translateBatchToTagalog } from "@/lib/translate";
 
@@ -10,7 +11,7 @@ const BodySchema = z.object({
 
 export async function POST(req: Request) {
   const me = await getUser();
-  if (!me) {
+  if (!me || mfaPending(me)) {
     return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
   }
 

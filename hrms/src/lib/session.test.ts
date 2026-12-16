@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db-client";
-import { createSession, deleteOtherSessions, deleteSession, findSession, getPunchUnlock, setPunchUnlock } from "./session";
+import { createSession, createSoleSession, deleteOtherSessions, deleteSession, findSession, getPunchUnlock, setPunchUnlock } from "./session";
 import { ROLES } from "./roles";
 
 const email = `test-${Date.now()}@example.test`;
@@ -40,6 +40,14 @@ describe("sessions", () => {
     expect(await findSession(token)).toBeNull();
     await db.user.update({ where: { id: userId }, data: { active: true } });
     expect(await findSession("garbage")).toBeNull();
+  });
+  it("a new sole sign-in drops every other session", async () => {
+    await db.session.deleteMany({ where: { userId } });
+    const older = await createSession(userId);
+    const current = await createSoleSession(userId);
+    expect((await findSession(current.token))?.id).toBe(userId);
+    expect(await findSession(older.token)).toBeNull();
+    expect(current.revoked).toBe(1);
   });
   it("password change keeps this device and signs out the others", async () => {
     const mine = await createSession(userId);

@@ -123,6 +123,10 @@ model User {
   // Itemized access on top of the role: permissions added for this account, and permissions of the role taken away from it.
   grants             String[]             @default([])
   revokes            String[]             @default([])
+  // Authenticator secret (encrypted) and one-time backup code hashes. Required for admin and payroll accounts.
+  totpSecret         String?
+  totpEnabled        Boolean              @default(false)
+  totpBackupHashes   String[]             @default([])
   sessions           Session[]
   employee           Employee?
   notifications      Notification[]
@@ -145,6 +149,8 @@ model Session {
   user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt          DateTime
   punchUnlockedUntil DateTime? // set when the password is re-verified for a time stamp, cleared after one use
+  // Existing sessions stay valid. Admin and payroll sign-ins set this false until the authenticator code is accepted.
+  mfaVerified        Boolean   @default(true)
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 

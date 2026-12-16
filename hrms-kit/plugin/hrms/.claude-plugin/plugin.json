@@ -1,0 +1,7 @@
+{
+  "name": "hrms",
+  "version": "0.1.0",
+  "description": "HRMS lead agent, token budget, security gate, completeness map, and the local HRMS AI operating rules.",
+  "author": { "name": "HRMS team" },
+  "keywords": ["hrms", "payroll", "security", "token-budget", "privacy"]
+}

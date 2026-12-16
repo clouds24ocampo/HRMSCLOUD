@@ -6,6 +6,8 @@ import { Logo } from "@/components/Logo";
 import { CATEGORIES } from "@/lib/industries";
 import { redirectIfSignedIn } from "@/lib/auth";
 import { registrationOpen } from "@/lib/registration";
+import { cookies } from "next/headers";
+import { THEME_COOKIE, themeFromCookie } from "@/lib/theme-mode";
 
 const STEPS = [
   { t: "Choose your industry", d: "Ten categories, from local governments to call centers." },
@@ -16,10 +18,11 @@ const STEPS = [
 export default async function Landing() {
   await redirectIfSignedIn();
   const open = await registrationOpen();
+  const mode = themeFromCookie((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <div className="min-h-dvh bg-[#111110] text-halo">
+    <div className="min-h-dvh bg-bg text-ink">
       <SculptureHero
-        theme="dark"
+        theme={mode === "day" ? "light" : "dark"}
         darkBackground="#111110"
         src="/hero/sculpture-light.webp"
         darkSrc="/hero/sculpture-dark.webp"
@@ -51,11 +54,11 @@ export default async function Landing() {
           {STEPS.map((s, i) => (
             <li key={s.t}>
               <Spotlight className="h-full p-6">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full border border-photon/40 text-sm font-semibold text-photon">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full border border-brand/40 text-sm font-semibold text-brand">
                   {i + 1}
                 </span>
                 <p className="mt-5 text-lg font-semibold">{s.t}</p>
-                <p className="mt-1 text-halo/65">{s.d}</p>
+                <p className="mt-1 text-muted">{s.d}</p>
               </Spotlight>
             </li>
           ))}
@@ -69,7 +72,7 @@ export default async function Landing() {
           {CATEGORIES.map((c) => (
             <li
               key={c.key}
-              className="flex items-center gap-2 rounded-full border border-white/10 bg-white/4 px-4 py-2 text-sm text-halo/85 backdrop-blur-xl"
+              className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink"
             >
               <Icon name={c.icon} className={ICON_INLINE} /> {c.name}
             </li>
@@ -77,10 +80,10 @@ export default async function Landing() {
         </ul>
       </section>
 
-      <footer className="border-t border-white/10">
+      <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-6 py-10 sm:flex-row sm:items-center">
-          <p className="text-sm text-halo/60">&copy; {new Date().getFullYear()} HRMS</p>
-          <Link href={open ? "/register" : "/login"} className="text-sm font-medium text-photon hover:underline">
+          <p className="text-sm text-muted">&copy; {new Date().getFullYear()} HRMS</p>
+          <Link href={open ? "/register" : "/login"} className="text-sm font-medium text-brand hover:underline">
             {open ? "Register your organization" : "Sign in"}
           </Link>
         </div>

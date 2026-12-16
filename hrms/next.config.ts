@@ -15,6 +15,8 @@ const lanHosts = Object.values(networkInterfaces())
 const nextConfig: NextConfig = {
   // Never advertise the framework stack in X-Powered-By responses.
   poweredByHeader: false,
+  // Production maps would hand over original TypeScript/React source and file names.
+  productionBrowserSourceMaps: false,
   // Explicit workspace root silences the multi-lockfile warning when nested in HMRSv3.0
   turbopack: {
     root: path.resolve(process.cwd(), ".."),

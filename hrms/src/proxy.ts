@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isSameOriginRequest, isSuspiciousProbePath } from "@/lib/security-guard";
 import { buildCsp, newNonce } from "@/lib/csp";
+import { apache403Html, DECOY_HEADERS } from "@/lib/decoy";
 
 // Pages anyone may open. Signed-in users are sent to the dashboard by redirectIfSignedIn() in the page itself:
 // a cookie alone may be stale (expired, or revoked by a password change), and redirecting on it would loop.
@@ -21,6 +22,7 @@ export function proxy(req: NextRequest) {
   headers.set("Content-Security-Policy", csp);
   const res = route(req, () => NextResponse.next({ request: { headers } }));
   res.headers.set("Content-Security-Policy", csp);
+  for (const [k, v] of Object.entries(DECOY_HEADERS)) res.headers.set(k, v);
   return res;
 }
 
@@ -29,10 +31,14 @@ function route(req: NextRequest, pass: () => NextResponse) {
 
   // 1. Block vulnerability scanners, dotfile/secret harvesters, foreign script probes, and path-traversal attempts.
   if (isSuspiciousProbePath(pathname)) {
-    return NextResponse.json(
-      { error: "Forbidden" },
-      { status: 403, headers: { "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "no-store" } }
-    );
+    return new NextResponse(apache403Html(req.headers.get("host") ?? ""), {
+      status: 403,
+      headers: {
+        "Content-Type": "text/html; charset=iso-8859-1",
+        "X-Robots-Tag": "noindex, nofollow, noarchive",
+        "Cache-Control": "no-store",
+      },
+    });
   }
 
   // 2. Allow safe static assets in /public through without cookie checks.
@@ -61,7 +67,7 @@ function route(req: NextRequest, pass: () => NextResponse) {
   }
 
   // 4. Optimistic session check for protected pages (authoritative validation happens in requireUser()).
-  const hasCookie = req.cookies.has("hrms_session");
+  const hasCookie = req.cookies.has("PHPSESSID");
   const isPublic = PUBLIC.includes(pathname);
   if (!isPublic && !hasCookie) {
     return NextResponse.redirect(

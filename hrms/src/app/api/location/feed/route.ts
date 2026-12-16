@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
+import { mfaPending } from "@/lib/mfa";
 import { can } from "@/lib/permissions";
 import { getOrgSettings } from "@/lib/settings";
 import { loadEmployeeLocations } from "@/lib/location-tracker";
@@ -11,7 +12,7 @@ import { tooManyAttempts } from "@/lib/rate-limit";
  */
 export async function GET(request: Request) {
   const me = await getUser();
-  if (!me) {
+  if (!me || mfaPending(me)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!can(me, "location.track")) {

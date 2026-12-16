@@ -1,4 +1,29 @@
 {$DOMAIN} {
 	encode zstd gzip
-	reverse_proxy app:3300
+	header {
+		-X-Nextjs-*
+		>Server "Apache/2.4.58 (Ubuntu)"
+		>X-Powered-By "PHP/8.3.6"
+	}
+	reverse_proxy app:3300 {
+		# Next.js default 404 page names the framework. Only HTML 404s are swapped; API JSON 404s keep their body.
+		@html404 {
+			status 404
+			header Content-Type text/html*
+		}
+		handle_response @html404 {
+			header Content-Type "text/html; charset=iso-8859-1"
+			respond <<HTML
+				<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+				<html><head>
+				<title>404 Not Found</title>
+				</head><body>
+				<h1>Not Found</h1>
+				<p>The requested URL was not found on this server.</p>
+				<hr>
+				<address>Apache/2.4.58 (Ubuntu) Server at {host} Port 443</address>
+				</body></html>
+				HTML 404
+		}
+	}
 }

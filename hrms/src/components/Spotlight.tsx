@@ -11,7 +11,7 @@ export function Spotlight({ children, className = "" }: { children: ReactNode; c
         e.currentTarget.style.setProperty("--x", `${e.clientX - r.left}px`);
         e.currentTarget.style.setProperty("--y", `${e.clientY - r.top}px`);
       }}
-      className={`group relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-xl ${className}`}
+      className={`group relative overflow-hidden rounded-3xl border border-line bg-surface ${className}`}
     >
       <div
         aria-hidden

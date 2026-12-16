@@ -2,6 +2,7 @@ import { can, canAccessPath } from "@/lib/permissions";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
+import { mfaPending } from "@/lib/mfa";
 import { MENU, MOBILE_PRIMARY } from "@/lib/menu";
 import { Nav } from "@/components/Nav";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -19,10 +20,15 @@ import { dayKey, keyOfDbDate } from "@/lib/time";
 import { birthdayInfo } from "@/lib/birthday";
 import { BirthdayGreeting } from "@/components/BirthdayGreeting";
 import { LanguageProvider, LanguageToggleButton } from "@/components/LanguageProvider";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { cookies } from "next/headers";
+import { THEME_COOKIE, themeFromCookie } from "@/lib/theme-mode";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getUser();
   if (!user) redirect("/login");
+  if (user.mustChangePassword) redirect("/change-password");
+  if (mfaPending(user)) redirect("/mfa");
   // Everything the page frame needs is asked for together. The old version asked one thing after another (about a dozen
   // round trips in a row) before the page itself could even start, on every visit.
   const [unread, orgSettings, me, unreadChat] = await Promise.all([
@@ -44,6 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ? prisma.disciplinaryAction.count({ where: { organizationId: user.organizationId, employeeId: me.id, status: { in: ["SERVED", "APPROVED_BY_UPLINE"] } } })
       : 0,
   ]);
+  const mode = themeFromCookie((await cookies()).get(THEME_COOKIE)?.value);
   const today = dayKey(new Date(), orgSettings.timezone);
   const myBirthday = me?.birthDate ? birthdayInfo(keyOfDbDate(me.birthDate), today) : null;
   const groups = MENU.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPath(user.role.key, user.perms, i.href)) })).filter((g) => g.items.length);
@@ -51,15 +58,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <LanguageProvider>
-    <div className="flex min-h-dvh">
+    <div data-app-chrome className="flex min-h-dvh">
       <Nav groups={groups} primary={mobilePrimary} companyName={user.organization.name} />
-      <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
-        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5 sm:px-8">
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-0">
+        <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-8">
           <div className="min-w-0">
             <Link href="/profile" className="block truncate font-semibold hover:text-brand hover:underline transition-colors" title="My profile">{user.name}</Link>
             <p className="truncate text-xs text-muted">{user.organization.name} · {user.role.name}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle place="header" mode={mode} />
             <LanguageToggleButton />
             <HeaderBadges key={`${unread}-${unreadChat}`} unread={unread} chat={unreadChat} />
             <Link href="/change-password" className="hidden min-h-11 items-center rounded-lg border border-line px-3 text-xs font-semibold text-muted transition-colors hover:border-line-strong hover:text-ink sm:inline-flex">

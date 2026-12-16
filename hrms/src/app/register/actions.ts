@@ -8,6 +8,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { createSession } from "@/lib/session";
+import { orgContext } from "@/lib/tenant";
 import { isCookieSecure, SESSION_COOKIE } from "@/lib/auth";
 import { isValidChoice } from "@/lib/industries";
 import { ROLES } from "@/lib/roles";
@@ -103,9 +104,10 @@ async function registerInner(_: FormState, form: FormData): Promise<FormState> {
   if (!result) return { error: CLOSED };
   const { org, user } = result;
   recordHit(limitKey, 60 * 60_000); // only successful registrations count
+  orgContext.enterWith(org.id);
   await audit(user.id, "organization.registered", "Organization", org.id, { name: org.name }, org.id);
 
-  const { token, expiresAt } = await createSession(user.id);
+  const { token, expiresAt } = await createSession(user.id, false);
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -113,5 +115,5 @@ async function registerInner(_: FormState, form: FormData): Promise<FormState> {
     path: "/",
     expires: expiresAt,
   });
-  redirect("/dashboard");
+  redirect("/mfa");
 }

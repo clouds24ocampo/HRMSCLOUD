@@ -4,10 +4,13 @@ import { SculptureHero } from "@/components/ui/liquid-sculpture-hero";
 import { Logo } from "@/components/Logo";
 import { redirectIfSignedIn } from "@/lib/auth";
 import { registrationOpen } from "@/lib/registration";
+import { cookies } from "next/headers";
+import { THEME_COOKIE, themeFromCookie } from "@/lib/theme-mode";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ stamp?: string }> }) {
   await redirectIfSignedIn();
   const open = await registrationOpen();
+  const mode = themeFromCookie((await cookies()).get(THEME_COOKIE)?.value);
   const { stamp } = await searchParams; // /login?stamp=1 opens on the time stamp tab: a handy phone shortcut
   return (
     <LoginShell
@@ -37,7 +40,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       }
       hero={
         <SculptureHero
-          theme="dark"
+          theme={mode === "day" ? "light" : "dark"}
           themeToggle={false}
           height="100%"
           darkBackground="#050816"

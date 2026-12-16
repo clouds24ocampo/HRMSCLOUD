@@ -5,12 +5,15 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/audit";
-import { createSession, deleteSession } from "@/lib/session";
+import { createSoleSession, deleteSession } from "@/lib/session";
 import { isCookieSecure, SESSION_COOKIE } from "@/lib/auth";
 import { isLimited, LOGIN_MAX_TRIES, recordHit, recordLoginFailure } from "@/lib/rate-limit";
 import { ANON_LOCKED, anonLockMessage, clearWrongPasswords, recordWrongPassword } from "@/lib/account-lock";
 import { findLoginUser } from "@/lib/login-user";
 import { homeFor } from "@/lib/roles";
+import { needsMfa } from "@/lib/mfa";
+import { orgContext } from "@/lib/tenant";
+import { effectivePerms } from "@/lib/permissions";
 import { DB_DOWN_MESSAGE, isDbDown } from "@/lib/db-health";
 
 export type FormState = { error?: string; ok?: string } | undefined;
@@ -78,9 +81,11 @@ async function loginInner(_: FormState, form: FormData): Promise<FormState> {
     return { error: "This sign-in is for staff. Applicants sign in on the careers page." };
   }
 
+  orgContext.enterWith(user.organizationId);
   await clearWrongPasswords(user.id); // the address counter stays: one good password must not reset guesses against other accounts
 
-  const { token, expiresAt } = await createSession(user.id);
+  const privileged = needsMfa(effectivePerms(user.role, user.grants, user.revokes), user.totpEnabled);
+  const { token, expiresAt, revoked } = await createSoleSession(user.id, !privileged);
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -89,8 +94,8 @@ async function loginInner(_: FormState, form: FormData): Promise<FormState> {
     expires: expiresAt,
   });
 
-  await audit(user.id, "login.success", "User", user.id, { identifier: email }, user.organizationId);
-  redirect(user.mustChangePassword ? "/change-password" : homeFor(user.role.key));
+  await audit(user.id, "login.success", "User", user.id, { identifier: email, otherSessionsRevoked: revoked }, user.organizationId);
+  redirect(user.mustChangePassword ? "/change-password" : privileged ? "/mfa" : homeFor(user.role.key));
 }
 
 export async function logout() {
