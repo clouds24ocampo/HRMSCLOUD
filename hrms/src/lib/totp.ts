@@ -2,11 +2,13 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, 
 
 const ALPH = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
+const devKey = () => scryptSync("dev-only-totp-key", "hrms-totp-v1", 32);
+
 function keyBytes(): Buffer {
   const raw = process.env.TOTP_KEY;
   if (!raw || raw.length < 16) {
     if (process.env.NODE_ENV === "production") throw new Error("TOTP_KEY must be set to 16 or more characters in production");
-    return scryptSync("dev-only-totp-key", "hrms-totp-v1", 32);
+    return devKey();
   }
   return scryptSync(raw, "hrms-totp-v1", 32);
 }
@@ -63,9 +65,18 @@ export function sealSecret(plain: string): string {
 
 export function openSecret(sealed: string): string {
   const buf = Buffer.from(sealed, "base64url");
-  const decipher = createDecipheriv("aes-256-gcm", keyBytes(), buf.subarray(0, 12));
-  decipher.setAuthTag(buf.subarray(12, 28));
-  return Buffer.concat([decipher.update(buf.subarray(28)), decipher.final()]).toString("utf8");
+  const open = (key: Buffer) => {
+    const decipher = createDecipheriv("aes-256-gcm", key, buf.subarray(0, 12));
+    decipher.setAuthTag(buf.subarray(12, 28));
+    return Buffer.concat([decipher.update(buf.subarray(28)), decipher.final()]).toString("utf8");
+  };
+  try {
+    return open(keyBytes());
+  } catch (e) {
+    // Set up on this machine before TOTP_KEY existed: still readable, so nobody is locked out when the key is added.
+    if (process.env.TOTP_KEY) return open(devKey());
+    throw e;
+  }
 }
 
 export function hashBackupCode(code: string): string {

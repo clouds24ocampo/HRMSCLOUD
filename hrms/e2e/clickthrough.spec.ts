@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { db } from "../src/lib/db-client";
 import { CATEGORIES } from "../src/lib/industries";
 import { wipeOrgs } from "./helpers";

@@ -37,4 +37,27 @@ describe("tenant row policies", () => {
     );
     expect(txRows.map((r) => r.id)).toEqual([userA]);
   });
+
+  // Requests overlap in real life: each must see its own company only, whatever the others are doing.
+  it("overlapping requests of two companies never mix", async () => {
+    const ids = [userA, userB];
+    const seen = (org: string, own: string) => orgContext.run(org, () => Promise.all([
+      prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true } }).then((r) => r.map((u) => u.id)),
+      prisma.user.findUnique({ where: { id: userA }, select: { id: true } }).then((u) => (u ? [u.id] : [])).then((r) => (own === userA ? r : [...r, own])),
+      prisma.user.findUnique({ where: { id: userB }, select: { id: true } }).then((u) => (u ? [u.id] : [])).then((r) => (own === userB ? r : [...r, own])),
+      prisma.$transaction(async (tx) => { await tx.$queryRaw`SELECT pg_sleep(0.01)::text`; return (await tx.user.findMany({ where: { id: { in: ids } } })).map((u) => u.id); }),
+      prisma.$transaction([prisma.user.findMany({ where: { id: { in: ids } } }), prisma.user.count({ where: { id: { in: ids } } })]).then(([r, n]) => { expect(n).toBe(1); return r.map((u) => u.id); }),
+      prisma.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id IN (${userA}, ${userB})`.then((r) => r.map((u) => u.id)),
+    ]));
+    const runs = await Promise.all(Array.from({ length: 30 }, (_, i) => (i % 2 ? seen(orgA, userA) : seen(orgB, userB))));
+    runs.forEach((r, i) => expect(r).toEqual(Array(6).fill([i % 2 ? userA : userB])));
+  });
+
+  it("a request without a company does not inherit one from a request running at the same time", async () => {
+    const [, all] = await Promise.all([
+      orgContext.run(orgA, () => prisma.$transaction((tx) => tx.$queryRaw`SELECT pg_sleep(0.05)::text`)),
+      orgContext.run(undefined as unknown as string, async () => await prisma.user.count({ where: { id: { in: [userA, userB] } } })),
+    ]);
+    expect(all).toBe(2);
+  });
 });

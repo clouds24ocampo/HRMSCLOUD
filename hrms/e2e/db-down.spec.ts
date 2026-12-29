@@ -1,7 +1,7 @@
 import { execSync } from "node:child_process";
 import bcrypt from "bcryptjs";
 import pg from "pg";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { db } from "../src/lib/db-client";
 import { ROLES } from "../src/lib/roles";
 import { wipeOrgs } from "./helpers";

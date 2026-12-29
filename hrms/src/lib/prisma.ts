@@ -2,11 +2,11 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import { config } from "@/lib/config";
-import { currentOrg, orgContext, runOnDb } from "@/lib/tenant";
+import { orgContext } from "@/lib/tenant";
 
 // Reuse one client across dev hot-reloads, but refresh if new models were generated.
 const g = globalThis as unknown as { prismaBase?: PrismaClient; prismaRev?: number };
-const REV = 4;
+const REV = 5;
 
 if (g.prismaBase && g.prismaRev !== REV) g.prismaBase = undefined;
 
@@ -15,8 +15,8 @@ function tenantPool(connectionString: string) {
   const origConnect = pool.connect.bind(pool) as (...args: unknown[]) => unknown;
   const armed = new WeakSet<pg.PoolClient>();
 
-  const arm = async (client: pg.PoolClient) => {
-    const orgId = currentOrg();
+  // orgId is read when the connection is asked for: a pool callback can run inside another request's context.
+  const arm = async (client: pg.PoolClient, orgId: string | undefined) => {
     if (!orgId) return;
     await client.query("SELECT set_config('app.organization_id', $1, false)", [orgId]);
     await client.query("SET ROLE hrms_app");
@@ -33,20 +33,24 @@ function tenantPool(connectionString: string) {
       armed.delete(client);
       raw("RESET ROLE")
         .then(() => raw("SELECT set_config('app.organization_id', '', false)"))
-        .catch(() => undefined)
-        .finally(() => done(err));
+        .then(() => done(err), (e: Error) => done(e)); // could not be reset: throw the connection away, never reuse it
     };
   };
 
   pool.connect = ((cb?: (err: Error | undefined, client: pg.PoolClient, done: (err?: Error) => void) => void) => {
+    const orgId = orgContext.getStore();
     if (typeof cb === "function") {
       return origConnect((err: Error | undefined, client: pg.PoolClient, done: (err?: Error) => void) => {
         if (err || !client) return cb(err, client, done);
-        arm(client).then(() => cb(undefined, client, wrapDone(client, done))).catch((e: Error) => cb(e, client, done));
+        arm(client, orgId).then(() => {
+          // pool.query() gives the connection back through client.release, not through done: both must reset it.
+          client.release = wrapDone(client, done) as typeof client.release;
+          cb(undefined, client, client.release);
+        }, (e: Error) => { done(e); cb(e, client, () => {}); });
       });
     }
     return (origConnect() as Promise<pg.PoolClient>).then(async (client) => {
-      await arm(client);
+      await arm(client, orgId).catch((e: Error) => { client.release(e); throw e; });
       const origRelease = client.release.bind(client);
       client.release = wrapDone(client, origRelease) as typeof client.release;
       return client;
@@ -62,31 +66,13 @@ const base =
     adapter: new PrismaPg(tenantPool(config.databaseUrl)),
   });
 
-const gated = {
-  async $allOperations({ args, query }: { args: unknown; query: (args: unknown) => Promise<unknown> }) {
-    return runOnDb(orgContext.getStore(), () => query(args));
-  },
-};
+// Prisma merges findUnique calls made in the same tick into one query, even when they come from different requests. That one query
+// would run as the first request's company and hide the others' rows, so merging is off. Private API: fail loudly if it moves.
+const loader = (base as unknown as { _requestHandler?: { dataloader?: { options?: { batchBy?: unknown } } } })._requestHandler?.dataloader?.options;
+if (typeof loader?.batchBy !== "function") throw new Error("Prisma changed its query batching: check tenant isolation in src/lib/prisma.ts.");
+loader.batchBy = () => undefined;
 
-// The extension is runtime-only. Call sites keep the generated PrismaClient type.
-const extended = base.$extends({
-  client: {
-    $transaction(fn: never, options?: never) {
-      return runOnDb(orgContext.getStore(), () => base.$transaction(fn, options));
-    },
-  },
-  query: {
-    $allModels: gated,
-    // Top-level raw queries take a plain function; only $allModels takes { $allOperations }.
-    $queryRaw: gated.$allOperations,
-    $queryRawUnsafe: gated.$allOperations,
-    $executeRaw: gated.$allOperations,
-    $executeRawUnsafe: gated.$allOperations,
-  },
-  // Prisma's extension callback types disagree with a shared gate; the cast keeps TransactionClient assignable.
-} as never);
-
-export const prisma = extended as unknown as PrismaClient;
+export const prisma = base;
 
 if (!config.isProduction) {
   g.prismaBase = base;

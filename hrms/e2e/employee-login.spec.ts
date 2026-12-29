@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { db } from "../src/lib/db-client";
 import { ROLES } from "../src/lib/roles";
 import { wipeOrgs } from "./helpers";
@@ -57,11 +57,15 @@ test("employee signs in with a temporary password and must choose their own", as
   await fill(temp, temp, temp);
   await expect(alert(page)).toContainText("not used");
 
-  // A second device signed in earlier is signed out once the password changes.
+  // One device at a time: signing in on a second device signs the first one out, and the other way around.
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await signIn(otherPage, empEmail, temp);
   await expect(otherPage).toHaveURL(/\/change-password$/);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login$/);
+  await signIn(page, empEmail, temp);
+  await expect(page).toHaveURL(/\/change-password$/);
 
   await fill(temp, mine, mine);
   await expect(page).toHaveURL(/\/dashboard$/);

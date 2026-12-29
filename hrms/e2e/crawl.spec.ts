@@ -1,6 +1,6 @@
 import { appendFileSync } from "node:fs";
 import bcrypt from "bcryptjs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { db } from "../src/lib/db-client";
 import { ROLES } from "../src/lib/roles";
 import { cutoffFor } from "../src/lib/cutoffs";

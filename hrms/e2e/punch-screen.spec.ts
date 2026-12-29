@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { db } from "../src/lib/db-client";
 import { ROLES } from "../src/lib/roles";
 import { wipeOrgs } from "./helpers";

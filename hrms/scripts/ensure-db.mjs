@@ -17,13 +17,23 @@ const run = (cmd, args, opts = {}) => spawnSync(line(cmd, args), { stdio: "inher
 
 // 1. First run on a new machine: create .env with a fresh random database password.
 function ensureEnv() {
-  if (existsSync(".env")) return;
+  if (existsSync(".env")) return ensureTotpKey();
   if (!existsSync(".env.example")) fail(".env is missing and there is no .env.example to copy.");
   copyFileSync(".env.example", ".env");
   const password = randomBytes(16).toString("hex");
   const text = readFileSync(".env", "utf8").replaceAll("change-me", password);
   writeFileSync(".env", text);
   say("Created .env with a new database password.");
+  ensureTotpKey();
+}
+
+// The production build refuses to show the authenticator page without this key, which would lock every administrator out.
+function ensureTotpKey() {
+  const text = readFileSync(".env", "utf8");
+  if (process.env.TOTP_KEY || /^TOTP_KEY=\s*\S/m.test(text)) return;
+  const line = `TOTP_KEY=${randomBytes(24).toString("hex")}`;
+  writeFileSync(".env", /^TOTP_KEY=.*$/m.test(text) ? text.replace(/^TOTP_KEY=.*$/m, line) : `${text.trimEnd()}\n${line}\n`);
+  say("Added a new TOTP_KEY to .env. Keep it: it protects the authenticator set-ups.");
 }
 
 async function dbReady(pg, url) {
