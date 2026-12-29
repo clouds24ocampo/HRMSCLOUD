@@ -77,5 +77,5 @@ export function backupCodes(): string[] {
 }
 
 export function otpauthUrl(email: string, secret: string): string {
-  return `otpauth://totp/HRMS:${encodeURIComponent(email)}?secret=${secret}&issuer=HRMS&algorithm=SHA1&digits=6&period=30`;
+  return `otpauth://totp/Quantum%20Cloud%20H.R.M.S.:${encodeURIComponent(email)}?secret=${secret}&issuer=Quantum%20Cloud%20H.R.M.S.&algorithm=SHA1&digits=6&period=30`;
 }

@@ -11,7 +11,7 @@ export default async function ChangePasswordPage() {
     <main className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
       <div className="w-full max-w-sm">
         <p className="mb-8 flex items-center gap-2 font-headline text-lg font-medium text-brand">
-          <Logo className="h-6 w-6" /> HRMS
+          <Logo className="h-6 w-6" /> Quantum Cloud H.R.M.S.
         </p>
         <h1 className="text-3xl font-bold tracking-tight">{forced ? "Choose your password" : "Change password"}</h1>
         <p className="mt-2 mb-8 text-muted">

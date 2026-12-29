@@ -1,0 +1,276 @@
+[
+ {
+  "title": "Sign in and your day",
+  "summary": "Each person signs in once and lands on a Home page made for their role. Payroll and access administrators also enter a code from an authenticator app.",
+  "steps": [
+   {
+    "id": "signin",
+    "as": "",
+    "path": "/login",
+    "target": "button[type=submit]",
+    "title": "Sign in",
+    "detail": "Enter your email or employee number and password. Three wrong passwords lock the account for 6 minutes, then 12, then 30. The first sign-in asks you to set your own password."
+   },
+   {
+    "id": "home",
+    "as": "emp1",
+    "path": "/dashboard",
+    "target": "a:has-text('Open DTR'), h1",
+    "title": "Your Home page",
+    "detail": "Home shows today at a glance: your shift, whether you are timed in, pending actions, announcements and attendance for the people you are allowed to see."
+   },
+   {
+    "id": "team",
+    "as": "manager",
+    "path": "/dashboard",
+    "target": "a:has-text('Live view'), h1",
+    "title": "Watch the team",
+    "detail": "Team leaders see who is working, on break, late, absent or on leave right now, and open the live view for the full list."
+   },
+   {
+    "id": "profile",
+    "as": "emp1",
+    "path": "/profile",
+    "target": "button:has-text('Save my details'), h1",
+    "title": "Your own records",
+    "detail": "My profile keeps contact details, government numbers, photo, signature, memos, own schedule, own time records, ID card and your place in the team."
+   }
+  ]
+ },
+ {
+  "title": "People",
+  "summary": "HR keeps one record per person. Position, supervisor, pay and tax settings from this record drive schedules, approvals and payroll.",
+  "steps": [
+   {
+    "id": "employees",
+    "as": "admin",
+    "path": "/employees",
+    "target": "a:has-text('Add Employee'), h1",
+    "title": "Employee directory",
+    "detail": "Search or filter, or press Add Employee. A new record can create the sign-in at the same time. Open a person to change job, supervisor, pay rate, tax profile or status; earlier values stay in the history."
+   },
+   {
+    "id": "organization",
+    "as": "admin",
+    "path": "/organization?tab=chart",
+    "target": "button:has-text('Expand All'), h1",
+    "title": "Organization chart",
+    "detail": "Set the company profile and logo, departments, positions and teams. The supervisor chain decides who approves whose requests and who sees whose records."
+   },
+   {
+    "id": "recruitment",
+    "as": "admin",
+    "path": "/recruitment/dashboard",
+    "target": "a:has-text('careers page'), h1",
+    "title": "Recruitment",
+    "detail": "Publish a job and it appears on the careers page. Applicants apply and take exams online. Move them through the pipeline, send the contract, then press Hire to turn the applicant into an employee."
+   },
+   {
+    "id": "documents",
+    "as": "emp1",
+    "path": "/documents",
+    "target": "h1",
+    "title": "Documents",
+    "detail": "Read and sign the handbook, contracts and policies. Upload each item of the 201 file; new uploads keep the older versions. HR is warned 60 days before a document expires."
+   },
+   {
+    "id": "id",
+    "as": "manager",
+    "path": "/id",
+    "target": "button:has-text('Print'), h1",
+    "title": "Digital ID",
+    "detail": "Each employee has a front and back ID card, also shown under My profile. HR designs the card, its colors and its security features in the ID studio."
+   }
+  ]
+ },
+ {
+  "title": "Time",
+  "summary": "The schedule says what was planned. The time record says what happened. Payroll uses the difference, with approvals for anything extra.",
+  "steps": [
+   {
+    "id": "schedule",
+    "as": "manager",
+    "path": "/schedule",
+    "target": "button:has-text('Save'), h1",
+    "title": "Plan shifts",
+    "detail": "Give each person a regular weekly schedule, then change single days when needed. Copy last week's changes instead of typing them again."
+   },
+   {
+    "id": "dtr",
+    "as": "emp1",
+    "path": "/dtr",
+    "target": "button:has-text('Unlock'), input[type=password], h1",
+    "title": "Clock in and see your time",
+    "detail": "Choose where you work, confirm your password and press a stamp button. The time comes from the server, never from your phone, and the location is saved with it. A forgotten log-out is closed by the system. Overtime is also requested from this page. HR can add a missed punch or void a wrong one, always with a reason."
+   },
+   {
+    "id": "location",
+    "as": "admin",
+    "path": "/location",
+    "target": "button:has-text('GPS'), h1",
+    "title": "Live GPS map",
+    "detail": "See where stamps happened and send a one-time link that asks a field worker to confirm their location."
+   },
+   {
+    "id": "overtime",
+    "as": "manager",
+    "path": "/overtime",
+    "target": "button:has-text('Approve'), h1",
+    "title": "Overtime",
+    "detail": "The employee asks from the DTR page with a reason. The supervisor approves here, then HR approves. Only then is it paid."
+   },
+   {
+    "id": "leave",
+    "as": "manager",
+    "path": "/leave",
+    "target": "h1",
+    "title": "Leave",
+    "detail": "Leave types and credits are set up here. Managers and HR approve or reject requests with a note, and approved days flow into attendance and payroll."
+   },
+   {
+    "id": "daily",
+    "as": "emp1",
+    "path": "/daily-report",
+    "target": "button:has-text('report'), h1",
+    "title": "Daily report",
+    "detail": "Write what you did today. Your manager reads it and replies. A sent report stays as it was; you add a new one to correct it."
+   }
+  ]
+ },
+ {
+  "title": "Work",
+  "summary": "WorkSync keeps projects and tasks next to attendance, so managers see the hours and the output together.",
+  "steps": [
+   {
+    "id": "worksync",
+    "as": "manager",
+    "path": "/worksync",
+    "target": "button:has-text('New project'), a:has-text('My tasks'), h1",
+    "title": "Projects and tasks",
+    "detail": "Each project has a board, table, timeline, calendar, dashboard and reports. Cards carry assignees, due dates, checklists and comments. Blocked, overdue and stuck work is counted on top."
+   }
+  ]
+ },
+ {
+  "title": "Pay",
+  "summary": "Payroll reads the approved time, applies the dated government rules, needs a second person to approve, and then locks.",
+  "steps": [
+   {
+    "id": "payroll",
+    "as": "admin",
+    "path": "/payroll",
+    "target": "button:has-text('Create pay period'), h1",
+    "title": "Run payroll",
+    "detail": "Create the pay period, Calculate, have a second person Approve, then Finalize and lock. Record payments with proof, one by one or all at once. The database refuses changes after locking."
+   },
+   {
+    "id": "payslips",
+    "as": "emp1",
+    "path": "/payslips",
+    "target": "h1",
+    "title": "Payslips",
+    "detail": "Employees see every earning and deduction, print the payslip, confirm that they received the money or report a problem."
+   },
+   {
+    "id": "cashadvance",
+    "as": "emp1",
+    "path": "/cash-advance",
+    "target": "button:has-text('Request'), h1",
+    "title": "Cash advance",
+    "detail": "Ask with an amount and reason. HR decides and picks the cut-off that deducts it."
+   },
+   {
+    "id": "incentives",
+    "as": "manager",
+    "path": "/incentives",
+    "target": "button:has-text('Award'), h1",
+    "title": "Incentives",
+    "detail": "A manager awards a bonus, the employee accepts it, and it is added to the next payroll."
+   }
+  ]
+ },
+ {
+  "title": "Growth and support",
+  "summary": "Reviews, training, messages and requests stay in the same place, so nothing is lost in private chat apps.",
+  "steps": [
+   {
+    "id": "performance",
+    "as": "manager",
+    "path": "/performance",
+    "target": "button:has-text('Save'), h1",
+    "title": "Performance",
+    "detail": "Each review cycle goes from self-rating to manager rating to final rating, with goals and schedule adherence beside it."
+   },
+   {
+    "id": "learning",
+    "as": "admin",
+    "path": "/learning",
+    "target": "button:has-text('Add course'), h1",
+    "title": "Learning",
+    "detail": "Add courses, enroll people and track who finished."
+   },
+   {
+    "id": "chat",
+    "as": "emp1",
+    "path": "/chat",
+    "target": "h1",
+    "title": "Chat and calls",
+    "detail": "Direct and group messages with files, plus one-to-one voice and video calls."
+   },
+   {
+    "id": "requests",
+    "as": "emp1",
+    "path": "/requests",
+    "target": "button:has-text('Send to HR'), h1",
+    "title": "HR requests",
+    "detail": "Ask for a certificate, a correction or equipment, or raise a concern, and follow the answer."
+   },
+   {
+    "id": "announcements",
+    "as": "admin",
+    "path": "/announcements",
+    "target": "button:has-text('Post'), h1",
+    "title": "Announcements",
+    "detail": "Post a notice once; everyone reads it on Home. Pin what matters."
+   }
+  ]
+ },
+ {
+  "title": "Manage and prove",
+  "summary": "Administrators set the rules, give access item by item and can show who did what.",
+  "steps": [
+   {
+    "id": "reports",
+    "as": "admin",
+    "path": "/reports",
+    "target": "button:has-text('Show'), h1",
+    "title": "Reports",
+    "detail": "Attendance, missing requirements, payroll totals and project progress, with CSV downloads for accounting and inspections."
+   },
+   {
+    "id": "settings",
+    "as": "admin",
+    "path": "/settings",
+    "target": "button:has-text('Save work rules'), h1",
+    "title": "Work rules",
+    "detail": "Set time zone, GPS rule, grace minutes, shifts, leave types, time stamp buttons and checklists."
+   },
+   {
+    "id": "users",
+    "as": "admin",
+    "path": "/admin/users",
+    "target": "button:has-text('Add user'), h1",
+    "title": "Users and roles",
+    "detail": "Create accounts, reset passwords, choose a ready-made role or build your own, and add or remove single permissions for one person."
+   },
+   {
+    "id": "audit",
+    "as": "admin",
+    "path": "/audit",
+    "target": "button:has-text('Filter'), h1",
+    "title": "Audit log",
+    "detail": "See who changed pay, approved payroll, edited records or opened another person's documents."
+   }
+  ]
+ }
+]

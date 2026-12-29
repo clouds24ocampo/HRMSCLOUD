@@ -5,7 +5,7 @@ export type SystemLang = "en" | "tl";
 
 const EXACT_TL: Record<string, string> = {
   // Brand & App Shell
-  "Enterprise HRMS": "Enterprise HRMS",
+  "Quantum Cloud H.R.M.S.": "Quantum Cloud H.R.M.S.",
   "My profile": "Aking Profile",
   "Change password": "Palitan ang password",
   "Sign out": "Mag-sign out",

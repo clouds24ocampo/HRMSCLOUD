@@ -30,9 +30,19 @@ import type { FormState } from "@/app/login/actions";
 // Recruitment is HR-only (requireUser("/recruitment") applies the page rule to every action).
 const STAGES = ["APPLIED", "SCREENING", "INTERVIEW", "REQUIREMENTS", "OFFER", "REJECTED"] as const; // HIRED only through the Hire action
 const opt = z.string().optional().transform((v) => v?.trim() || undefined);
+// OJT tag from a form: a checkbox plus the goal in hours. An OJT with no goal is refused, so the progress bar always has a target.
+const ojtFields = (f: FormData) => {
+  const ojt = f.get("ojt") === "on";
+  const goal = Number(f.get("ojtGoalHours"));
+  if (!ojt) return { ok: true as const, ojt, ojtGoalHours: null };
+  if (!Number.isInteger(goal) || goal < 1 || goal > 5000) return { ok: false as const, error: "Enter the OJT goal in hours (for example 480)." };
+  return { ok: true as const, ojt, ojtGoalHours: goal };
+};
+const OJT_DEFAULT_HOURS = 480;
 const done = (jobId?: string) => {
   revalidatePath("/recruitment");
   if (jobId) revalidatePath(`/recruitment/${jobId}`);
+  revalidatePath("/recruitment/ojt");
 };
 
 export async function addJob(_: FormState, form: FormData): Promise<FormState> {
@@ -59,6 +69,38 @@ export async function addJob(_: FormState, form: FormData): Promise<FormState> {
   redirect(`/recruitment/${job.id}`);
 }
 
+// OJT tab: the trainee version of a position is its own job ("OJT - <position>") on the same road. One per position.
+async function openOjtFor(orgId: string, byId: string, positionId: string, goal: number) {
+  const pos = await prisma.position.findFirst({ where: { id: positionId, organizationId: orgId, archivedAt: null } });
+  if (!pos) return null;
+  if (await prisma.jobPosting.findFirst({ where: { organizationId: orgId, ojt: true, positionId } })) return null;
+  return prisma.jobPosting.create({ data: { organizationId: orgId, title: `OJT - ${pos.title}`, departmentId: pos.departmentId, positionId, openings: 5, ojt: true, ojtGoalHours: goal, createdById: byId } });
+}
+const goalOf = (v: unknown) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 5000 ? n : null; };
+
+export async function openOjtJob(positionId: string, _: FormState, form: FormData): Promise<FormState> {
+  const me = await requireUser("/recruitment");
+  const goal = goalOf(form.get("ojtGoalHours"));
+  if (!goal) return { error: "Enter the OJT goal in hours (for example 480)." };
+  const job = await openOjtFor(me.organizationId, me.id, positionId, goal);
+  if (!job) return { error: "This position already has an OJT job, or was not found." };
+  await audit(me.id, "job.ojt_opened", "JobPosting", job.id, { title: job.title, goalHours: goal }, me.organizationId);
+  revalidatePath("/recruitment/ojt");
+  redirect(`/recruitment/${job.id}`);
+}
+
+export async function openAllOjtJobs(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireUser("/recruitment");
+  const goal = goalOf(form.get("ojtGoalHours"));
+  if (!goal) return { error: "Enter the OJT goal in hours (for example 480)." };
+  const positions = await prisma.position.findMany({ where: { organizationId: me.organizationId, archivedAt: null }, select: { id: true } });
+  let n = 0;
+  for (const p of positions) if (await openOjtFor(me.organizationId, me.id, p.id, goal)) n++;
+  await audit(me.id, "job.ojt_opened_all", "JobPosting", undefined, { count: n, goalHours: goal }, me.organizationId);
+  revalidatePath("/recruitment/ojt");
+  return { ok: n ? `Opened OJT for ${n} position${n === 1 ? "" : "s"}.` : "Every position already has an OJT job." };
+}
+
 export async function setJobStatus(id: string, status: "OPEN" | "CLOSED") {
   const me = await requireUser("/recruitment");
   const job = await prisma.jobPosting.findFirst({ where: { id, organizationId: me.organizationId } });
@@ -79,10 +121,26 @@ export async function addApplicant(jobId: string, _: FormState, form: FormData):
   const email = parsed.data.email?.toLowerCase() || undefined;
   // The same person should not be entered twice for the same job.
   if (email && (await prisma.applicant.findFirst({ where: { jobId, organizationId: me.organizationId, email } }))) return { error: "This email is already an applicant for this job." };
-  const a = await prisma.applicant.create({ data: { organizationId: me.organizationId, jobId, name: parsed.data.name, email, phone: parsed.data.phone, source: parsed.data.source } });
+  const tag = job.ojt ? { ok: true as const, ojt: true, ojtGoalHours: job.ojtGoalHours ?? OJT_DEFAULT_HOURS } : ojtFields(form); // an OJT job tags everyone who applies
+  if (!tag.ok) return { error: tag.error };
+  const a = await prisma.applicant.create({ data: { organizationId: me.organizationId, jobId, name: parsed.data.name, email, phone: parsed.data.phone, source: parsed.data.source, ojt: tag.ojt, ojtGoalHours: tag.ojtGoalHours } });
   await audit(me.id, "applicant.added", "Applicant", a.id, { job: job.title }, me.organizationId);
   done(jobId);
   return { ok: `${a.name} added.` };
+}
+
+// Tag (or untag) an applicant as OJT and set the goal hours. Works before and after hire: the employee page reads it from here.
+export async function setOjt(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const me = await requireUser("/recruitment");
+  const tag = ojtFields(form);
+  if (!tag.ok) return { error: tag.error };
+  const a = await prisma.applicant.findFirst({ where: { id, organizationId: me.organizationId } });
+  if (!a) return { error: "Applicant not found." };
+  await prisma.applicant.update({ where: { id }, data: { ojt: tag.ojt, ojtGoalHours: tag.ojtGoalHours } });
+  await audit(me.id, "applicant.ojt_set", "Applicant", id, { ojt: tag.ojt, goalHours: tag.ojtGoalHours }, me.organizationId);
+  done(a.jobId);
+  if (a.employeeId) revalidatePath(`/employees/${a.employeeId}`);
+  return { ok: tag.ojt ? `Tagged OJT. Goal ${tag.ojtGoalHours} hours.` : "OJT tag removed." };
 }
 
 export async function moveApplicant(id: string, stage: (typeof STAGES)[number]): Promise<FormState> {

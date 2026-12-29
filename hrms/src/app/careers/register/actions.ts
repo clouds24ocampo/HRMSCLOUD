@@ -58,7 +58,7 @@ async function inner(_: FormState, form: FormData): Promise<FormState> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(7302)`; // two sign-ups must not draw the same applicant number
     const u = await tx.user.create({ data: { organizationId: org.id, name: d.name, email: d.email, passwordHash, roleId: role.id } });
     const profile = await tx.applicantProfile.create({ data: { organizationId: org.id, userId: u.id, applicantNo: await nextEmployeeNo(tx, org.id), phone: d.phone } });
-    if (jobs.length) await tx.applicant.createMany({ data: jobs.map((j) => ({ organizationId: org.id, jobId: j.id, profileId: profile.id, name: d.name, email: d.email, phone: d.phone, source: "Careers page" })) });
+    if (jobs.length) await tx.applicant.createMany({ data: jobs.map((j) => ({ organizationId: org.id, jobId: j.id, profileId: profile.id, name: d.name, email: d.email, phone: d.phone, source: "Careers page", ojt: j.ojt, ojtGoalHours: j.ojtGoalHours })) });
     return u;
   });
   recordHit(limitKey, 60 * 60_000);

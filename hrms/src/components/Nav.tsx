@@ -38,11 +38,11 @@ export function Nav({
             <Logo className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <p className="truncate font-headline text-sm font-semibold text-ink" title={companyName || "HRMS"}>
-              {companyName || "HRMS"}
+            <p className="truncate font-headline text-sm font-semibold text-ink" title={companyName || "Quantum Cloud H.R.M.S."}>
+              {companyName || "Quantum Cloud H.R.M.S."}
             </p>
             <span className="rounded-md border border-brand/30 bg-brand/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-brand">
-              Enterprise HRMS
+              Quantum Cloud H.R.M.S.
             </span>
           </div>
         </div>

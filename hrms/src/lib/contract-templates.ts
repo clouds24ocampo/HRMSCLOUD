@@ -214,7 +214,7 @@ export const CONTRACT_TEMPLATES: Record<ContractTemplateKey, TemplateDefinition>
     defaultDepartment: "Operations",
     jobDescription: [
       "Faithfully and diligently perform assigned technical, operational, or administrative tasks.",
-      "Achieve 95%+ shift attendance adherence and log accurate daily timestamps in HRMS DTR.",
+      "Achieve 95%+ shift attendance adherence and log accurate daily timestamps in Quantum Cloud H.R.M.S. DTR.",
       "Comply with all Company Employee Handbook rules, safety directives, and statutory mandates.",
       "Safeguard company property, client records, and proprietary operational secrets.",
       "Execute specialized project assignments directed by the Department Head.",
@@ -239,7 +239,7 @@ export const CONTRACT_TEMPLATES: Record<ContractTemplateKey, TemplateDefinition>
     ],
     classificationArticle: `The ENGAGED INDIVIDUAL is engaged on a PROBATIONARY status for a period of six (6) months starting on {{start_date}} pursuant to Article 296 of the Labor Code. Regularization Standards: The Employee acknowledges that regularization is contingent upon satisfying the published reasonable standards of performance made known at the time of engagement: (a) 90%+ score on key performance indicators, (b) 95%+ attendance adherence, (c) zero disciplinary infractions, and (d) endorsement of the Department Head. Failure to meet these standards shall result in the termination of probationary employment without liability for separation pay.`,
     compensationArticle: `The Probationary Employee shall receive a monthly basic rate of {{salary}}, subject to statutory deductions (SSS, PhilHealth, Pag-IBIG, Withholding Tax) and prorated 13th Month Pay under P.D. 851. Statutory Service Incentive Leave (SIL) does not accrue during the probationary period until one full year of service is completed.`,
-    scheduleArticle: `The Employee shall work the assigned operational shift. Timekeeping must be logged through the official digital HRMS biometric system. Any overtime must be approved in writing prior to work being rendered.`,
+    scheduleArticle: `The Employee shall work the assigned operational shift. Timekeeping must be logged through the official digital Quantum Cloud H.R.M.S. biometric system. Any overtime must be approved in writing prior to work being rendered.`,
   }),
 
   // 3. FULL-TIME EMPLOYEE
@@ -708,7 +708,7 @@ export const CONTRACT_TEMPLATES: Record<ContractTemplateKey, TemplateDefinition>
     ],
     classificationArticle: `Telecommuting Employment Agreement entered into pursuant to Republic Act No. 11165 (The Telecommuting Act of 2018) starting {{start_date}}. Equal Treatment: The Remote Engineer enjoys identical statutory rights, minimum labor standards, leave entitlements, and career opportunities as on-site personnel.`,
     compensationArticle: `Gross monthly salary: {{salary}}, subject to statutory contributions (SSS, PhilHealth, Pag-IBIG, Withholding Tax) and 13th Month Pay. Discretionary telecommuting internet and electricity allowance included.`,
-    scheduleArticle: `Flexible telecommuting schedule based on sprint deliverables and core collaboration hours. Attendance and milestone progress logged digitally in HRMS WorkSync.`,
+    scheduleArticle: `Flexible telecommuting schedule based on sprint deliverables and core collaboration hours. Attendance and milestone progress logged digitally in Quantum Cloud H.R.M.S. WorkSync.`,
   }),
 
   // 29. PROGRAMMER (OFFICE-BASED)
@@ -740,7 +740,7 @@ export const CONTRACT_TEMPLATES: Record<ContractTemplateKey, TemplateDefinition>
       "Manage day-to-day corporate administrative records, billing invoices, accounting entries, or HR documents.",
       "Maintain absolute confidentiality over employee payroll data, bank accounts, and management decisions.",
       "Coordinate vendor procurement, office logistics, and statutory government reportorial filings.",
-      "Achieve 95%+ attendance adherence and log accurate daily timestamps in HRMS DTR.",
+      "Achieve 95%+ attendance adherence and log accurate daily timestamps in Quantum Cloud H.R.M.S. DTR.",
     ],
     classificationArticle: `Corporate Office Staff appointment under the {{department}} Department starting {{start_date}}.`,
     compensationArticle: `Monthly basic salary: {{salary}}, subject to statutory benefits (SSS, PhilHealth, Pag-IBIG, 13th Month Pay, SIL).`,

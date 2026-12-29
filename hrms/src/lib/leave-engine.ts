@@ -94,7 +94,7 @@ export const DOLE_LEAVE_RULES: Record<string, DoleLeaveRule> = {
       "2. Successfully complete the 6-month probationary performance evaluation.",
       "3. Attain Regular Employment status certified by HR and Management.",
       "4. Annual leave credits are credited automatically or upon HR endorsement.",
-      "5. Apply through the HRMS with at least 3 days advance supervisor notice.",
+      "5. Apply through the Quantum Cloud H.R.M.S. with at least 3 days advance supervisor notice.",
     ],
     conversionToCash: "Subject to company CBA or handbook carry-over / monetization policy.",
   },
@@ -114,7 +114,7 @@ export const DOLE_LEAVE_RULES: Record<string, DoleLeaveRule> = {
     processToAcquire: [
       "1. Starts at 0 for new hires until regularization.",
       "2. Unlocks upon attainment of Regular status (or pro-rata 0.83 days/month).",
-      "3. Notify immediate supervisor via HRMS or SMS within 2 hours of shift start.",
+      "3. Notify immediate supervisor via Quantum Cloud H.R.M.S. or SMS within 2 hours of shift start.",
       "4. Submit Medical Certificate to HR upon return to work.",
       "5. Supervisor reviews and approves with medical proof validation.",
     ],
@@ -135,7 +135,7 @@ export const DOLE_LEAVE_RULES: Record<string, DoleLeaveRule> = {
       "SSS Maternity Notification (Mat-1), Ultrasound / Medical Certificate, Proof of at least 3 monthly SSS contributions in the 12-month period prior to delivery.",
     processToAcquire: [
       "1. Balance starts at 0 until verified qualifying pregnancy event.",
-      "2. Notify employer through HRMS upon knowledge of pregnancy.",
+      "2. Notify employer through Quantum Cloud H.R.M.S. upon knowledge of pregnancy.",
       "3. Submit SSS Maternity Notification and ultrasound report to HR.",
       "4. HR processes SSS advance reimbursement and company salary differential.",
       "5. Full 105 calendar days credited for maternal rest and infant care.",
@@ -182,7 +182,7 @@ export const DOLE_LEAVE_RULES: Record<string, DoleLeaveRule> = {
       "2. Employee must complete at least six (6) months of continuous service.",
       "3. Employee must register with local DSWD/CSWDO and obtain valid Solo Parent ID.",
       "4. Submit official Solo Parent ID to HR for verification.",
-      "5. File request through HRMS with at least 5 days notice except emergency.",
+      "5. File request through Quantum Cloud H.R.M.S. with at least 5 days notice except emergency.",
     ],
     conversionToCash: "Not commutable to cash; forfeited if unavailed at the end of the calendar year.",
   },
@@ -356,7 +356,7 @@ export function evaluateEntitlement(
     standardRule?.processToAcquire ?? [
       "1. Starts at zero upon hiring.",
       "2. Complete service and tenure requirements.",
-      "3. File application via HRMS.",
+      "3. File application via Quantum Cloud H.R.M.S.",
     ];
   const creditMode =
     (leaveType.creditMode as "AUTOMATIC" | "FOR_APPROVAL") ?? "AUTOMATIC";

@@ -350,7 +350,7 @@ export const HR_MEMO_TEMPLATES: {
     title: "Notice to Explain (NTE): Habitual Tardiness & Shift Adherence",
     policyCited: "Company Code of Discipline (Attendance & Punctuality) & Labor Code Art. 297(b)",
     body:
-      "Based on official HRMS DTR records, you incurred repeated late arrivals / attendance infractions on the cited date(s). Pursuant to procedural due process under DOLE Department Order No. 147-15, you are hereby directed to submit a written explanation within five (5) calendar days from receipt of this Notice stating why no disciplinary action should be imposed against you. Failure to submit your written explanation within the prescribed period shall be construed as a waiver of your right to be heard, and management shall resolve this matter based on available records.",
+      "Based on official Quantum Cloud H.R.M.S. DTR records, you incurred repeated late arrivals / attendance infractions on the cited date(s). Pursuant to procedural due process under DOLE Department Order No. 147-15, you are hereby directed to submit a written explanation within five (5) calendar days from receipt of this Notice stating why no disciplinary action should be imposed against you. Failure to submit your written explanation within the prescribed period shall be construed as a waiver of your right to be heard, and management shall resolve this matter based on available records.",
   },
   {
     id: "nte-awol-absence",

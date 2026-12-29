@@ -55,7 +55,7 @@ export async function signContractAction(contractId: string, _: FormState, form:
   const { record } = verified;
 
   const signaturePayload = JSON.stringify({
-    note: note?.trim() || "Legally signed electronically on HRMS under R.A. 8792",
+    note: note?.trim() || "Legally signed electronically on Quantum Cloud H.R.M.S. under R.A. 8792",
     signedName: record.signedName,
     signatureImage: record.signatureImage,
     authenticated: true,

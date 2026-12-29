@@ -88,9 +88,9 @@ export const LEGAL_DEFENSE_SHIELD: LegalDefenseTopic[] = [
       "Prubankers Association v. Prudential Bank (G.R. No. 131247): Management prerogative includes the authority to require written pre-authorization before overtime is rendered.",
     ],
     protectiveContractClause:
-      "NO UNAUTHORIZED OVERTIME POLICY: The Employee covenants that no overtime work shall be performed without prior written authorization from the Department Head via the HRMS Overtime Request Form. Any hours rendered without prior written authorization shall be deemed voluntary personal presence, non-compensable, and subject to disciplinary action for breach of shift adherence.",
+      "NO UNAUTHORIZED OVERTIME POLICY: The Employee covenants that no overtime work shall be performed without prior written authorization from the Department Head via the Quantum Cloud H.R.M.S. Overtime Request Form. Any hours rendered without prior written authorization shall be deemed voluntary personal presence, non-compensable, and subject to disciplinary action for breach of shift adherence.",
     recommendedAction:
-      "Enforce the two-step Overtime Approval workflow in HRMS. Ensure biometric time stamps do not auto-credit payroll without an approved Overtime Request record.",
+      "Enforce the two-step Overtime Approval workflow in Quantum Cloud H.R.M.S. Ensure biometric time stamps do not auto-credit payroll without an approved Overtime Request record.",
   },
   {
     id: "art-94-holiday-denial",
@@ -112,7 +112,7 @@ export const LEGAL_DEFENSE_SHIELD: LegalDefenseTopic[] = [
       "Employees on authorized paid leave on the preceding workday retain holiday pay entitlement.",
     ],
     requiredEvidence: [
-      "Official HRMS DTR showing unapproved absence or AWOL status on the day immediately preceding the regular holiday.",
+      "Official Quantum Cloud H.R.M.S. DTR showing unapproved absence or AWOL status on the day immediately preceding the regular holiday.",
       "Approved shift schedules and holiday calendar.",
       "Proof of lack of approved leave application for the preceding workday.",
     ],
@@ -123,7 +123,7 @@ export const LEGAL_DEFENSE_SHIELD: LegalDefenseTopic[] = [
     protectiveContractClause:
       "HOLIDAY PAY ADHERENCE RULE: Entitlement to regular holiday pay is strictly conditioned upon full physical attendance or approved paid leave on the scheduled workday immediately preceding the holiday. Unauthorized absence, undertime, or unapproved leave on the day preceding a holiday automatically forfeits holiday pay under Book III, Rule IV, Section 6 of the Omnibus Rules Implementing the Labor Code.",
     recommendedAction:
-      "Configure HRMS Attendance and Payroll engines to cross-reference the immediately preceding workday before processing regular holiday pay lines.",
+      "Configure Quantum Cloud H.R.M.S. Attendance and Payroll engines to cross-reference the immediately preceding workday before processing regular holiday pay lines.",
   },
   {
     id: "do-174-subcontractor-regularization",
@@ -191,7 +191,7 @@ export const LEGAL_DEFENSE_SHIELD: LegalDefenseTopic[] = [
     protectiveContractClause:
       "13TH MONTH PAY EXCLUSION / PRORATION: If the Employee is classified as Managerial or Supervisory under Article 82, compensation is agreed to be all-inclusive. For eligible rank-and-file personnel, 13th month pay shall be computed strictly on actual basic salary earned divided by twelve (12), expressly excluding allowances, bonuses, overtime, and commissions in accordance with P.D. 851.",
     recommendedAction:
-      "Ensure the HRMS Payroll Engine calculates 13th month strictly using `Total Basic Earned / 12` and automatically excludes overtime premiums and non-basic allowances.",
+      "Ensure the Quantum Cloud H.R.M.S. Payroll Engine calculates 13th month strictly using `Total Basic Earned / 12` and automatically excludes overtime premiums and non-basic allowances.",
   },
   {
     id: "art-297-termination-just-causes",
@@ -226,7 +226,7 @@ export const LEGAL_DEFENSE_SHIELD: LegalDefenseTopic[] = [
     protectiveContractClause:
       "CODE OF DISCIPLINE & BREACH OF TRUST: The Employee acknowledges that any act of insubordination, unauthorized disclosure of company source code or client credentials, theft of physical or electronic property, or falsification of DTR records constitutes Serious Misconduct and Willful Breach of Trust under Article 297, justifying immediate termination with forfeiture of statutory benefits.",
     recommendedAction:
-      "Use the HRMS Disciplinary Workflow to issue standard NTEs with automatic 5-day response countdowns and attach hearing minutes to the employee's audit log.",
+      "Use the Quantum Cloud H.R.M.S. Disciplinary Workflow to issue standard NTEs with automatic 5-day response countdowns and attach hearing minutes to the employee's audit log.",
   },
   {
     id: "ra-11165-telecommuting-claims",
@@ -291,7 +291,7 @@ export const LEGAL_DEFENSE_SHIELD: LegalDefenseTopic[] = [
     protectiveContractClause:
       "COMPREHENSIVE RELEASE, WAIVER, AND COVENANT NOT TO SUE: The Employee/Contractor covenants that upon receipt of final pay, they release and forever discharge the Corporation, its affiliates, directors, officers, and successors from all actions, claims, and demands arising from employment or services. The Employee covenants not to institute, maintain, or prosecute any complaint, claim, or action before the DOLE, NLRC, or courts, and agrees to indemnify the Corporation for all legal fees incurred should this covenant be breached.",
     recommendedAction:
-      "Integrate the Comprehensive Notarized Quitclaim into the HRMS Employee Separation and Final Pay issuance pipeline.",
+      "Integrate the Comprehensive Notarized Quitclaim into the Quantum Cloud H.R.M.S. Employee Separation and Final Pay issuance pipeline.",
   },
   {
     id: "art-95-service-incentive-leave-denial",
@@ -352,7 +352,7 @@ export const LEGAL_DEFENSE_SHIELD: LegalDefenseTopic[] = [
     protectiveContractClause:
       "FORFEITURE OF FINANCIAL ASSISTANCE UPON JUST CAUSE SEPARATION: The Individual acknowledges and agrees that in the event of termination of employment or engagement for any of the just causes enumerated under Article 297 of the Labor Code or material breach of this Agreement, no separation pay, severance allowance, or discretionary financial assistance shall be due or claimable.",
     recommendedAction:
-      "Strictly enforce the HRMS Two-Notice Disciplinary Workflow with mandatory 120-hour response window.",
+      "Strictly enforce the Quantum Cloud H.R.M.S. Two-Notice Disciplinary Workflow with mandatory 120-hour response window.",
   },
 ];
 

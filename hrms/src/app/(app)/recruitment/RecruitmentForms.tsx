@@ -7,7 +7,7 @@ import { Alert, Field, SubmitButton } from "@/components/Fields";
 import { inputClass } from "@/components/ui";
 import type { FormState } from "@/app/login/actions";
 import { addStarterPositions } from "./exam-actions";
-import { addApplicant, addApplicantNote, addJob, deleteApplication, deleteApplicantPerson, setOrientation, hireApplicant, moveApplicant, setInterview, setJobStatus } from "./actions";
+import { addApplicant, addApplicantNote, addJob, deleteApplication, deleteApplicantPerson, setOrientation, hireApplicant, moveApplicant, setInterview, setOjt, setJobStatus } from "./actions";
 
 type Opt = { id: string; label: string };
 const Msg = ({ s }: { s: FormState }) => (
@@ -75,7 +75,7 @@ export function JobStatusButton({ id, open }: { id: string; open: boolean }) {
   );
 }
 
-export function AddApplicantForm({ jobId }: { jobId: string }) {
+export function AddApplicantForm({ jobId, ojtJob = false }: { jobId: string; ojtJob?: boolean }) {
   const f = useKeptForm(addApplicant.bind(null, jobId));
   return (
     <form {...f.formProps} className="space-y-3">
@@ -85,9 +85,28 @@ export function AddApplicantForm({ jobId }: { jobId: string }) {
         <Field label="Phone" id="phone" type="tel" />
         <Field label="Where they came from" id="source" placeholder="Referral, job site…" />
       </div>
+      {!ojtJob && <OjtFields />}
       <Msg s={f.state} />
       <SubmitButton pending={f.pending}>Add applicant</SubmitButton>
     </form>
+  );
+}
+
+// OJT tag: a checkbox and the goal hours. Same road as every applicant, only tagged.
+export function OjtFields({ ojt = false, goal }: { ojt?: boolean; goal?: number | null }) {
+  const [on, setOn] = useState(ojt);
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="flex items-center gap-2 pb-2.5 text-sm font-medium">
+        <input type="checkbox" name="ojt" checked={on} onChange={(e) => setOn(e.target.checked)} className="h-4 w-4 accent-[var(--brand)]" /> OJT (on-the-job trainee)
+      </label>
+      {on && (
+        <label className="block text-sm font-medium">
+          Goal hours
+          <input type="number" name="ojtGoalHours" min={1} max={5000} defaultValue={goal ?? 480} required className={inputClass} />
+        </label>
+      )}
+    </div>
   );
 }
 
@@ -105,6 +124,7 @@ import { ENGAGEMENT_LABEL, type Engagement } from "@/lib/hiring-pipeline";
 
 type Applicant = {
   id: string; name: string; email: string | null; phone: string | null; source: string | null; stage: string; interviewAt: string | null;
+  ojt: boolean; ojtGoalHours: number | null;
   notes: { id: string; text: string; at: string }[];
   hiring: HiringInfo;
   // Present when the person applied through the careers page.
@@ -122,6 +142,7 @@ export function ApplicantCard(p: {
   const interview = useKeptForm(setInterview.bind(null, a.id));
   const orientation = useKeptForm(setOrientation.bind(null, a.id));
   const hire = useKeptForm(hireApplicant.bind(null, a.id));
+  const ojt = useKeptForm(setOjt.bind(null, a.id));
   const [login, setLogin] = useState(false);
   const [anyway, setAnyway] = useState(false);
   const [eng, setEng] = useState<Engagement>("EMPLOYEE");
@@ -134,7 +155,7 @@ export function ApplicantCard(p: {
 
   return (
     <li className="rounded-xl border border-line p-4">
-      <p className="font-medium"><Link href={`/recruitment/applicants/${a.id}`} className="hover:text-brand hover:underline" title="Open the full profile">{a.name}</Link></p>
+      <p className="font-medium"><Link href={`/recruitment/applicants/${a.id}`} className="hover:text-brand hover:underline" title="Open the full profile">{a.name}</Link>{a.ojt && <span className="ml-2 rounded-md bg-brand/10 px-1.5 py-0.5 align-middle text-xs font-bold text-brand">OJT · {a.ojtGoalHours} h</span>}</p>
       {at >= 0 && (
         <ol aria-label="Stage" className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted">
           {PATH.map(([s, l], i) => (
@@ -219,6 +240,15 @@ export function ApplicantCard(p: {
           </div>
         </details>
       )}
+
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm font-semibold text-brand">OJT tag{a.ojt ? `: ${a.ojtGoalHours} hours goal` : ""}</summary>
+        <form {...ojt.formProps} className="mt-3 space-y-2">
+          <OjtFields ojt={a.ojt} goal={a.ojtGoalHours} />
+          <Msg s={ojt.state} />
+          <button disabled={ojt.pending} className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold transition hover:bg-bg active:scale-95">Save OJT tag</button>
+        </form>
+      </details>
 
       {!closed && (
         <details className="mt-3">

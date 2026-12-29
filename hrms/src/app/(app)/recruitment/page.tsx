@@ -11,7 +11,7 @@ export default async function RecruitmentPage() {
   const globalExam = examRows.some((e) => e.jobId === null);
   const [jobs, departments, positions] = await Promise.all([
     prisma.jobPosting.findMany({
-      where: { organizationId: me.organizationId },
+      where: { organizationId: me.organizationId, ojt: false },
       orderBy: [{ status: "asc" }, { createdAt: "desc" }],
       include: { department: { select: { name: true } }, applicants: { select: { stage: true } } },
     }),

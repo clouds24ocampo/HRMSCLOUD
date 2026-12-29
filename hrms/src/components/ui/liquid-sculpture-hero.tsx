@@ -1259,8 +1259,10 @@ const CSS = `
   .sh-aside{justify-self:start;max-width:520px;padding-bottom:0}
   .sh-h1{font-size:clamp(40px,min(9.5cqw,9cqh),96px)}
 }
-@container (max-width:767px){
-  .sh-links li:not(.sh-keep){display:none}
+@container (max-width:1023px){
+  .sh-nav{flex-wrap:wrap;row-gap:4px}
+  .sh-links{width:100%;flex-wrap:wrap;justify-content:flex-start;gap:0 18px}
+  .sh-link{display:inline-block;padding:12px 0}
 }
 @container (max-width:639px){
   .sh-nav{padding-top:20px}

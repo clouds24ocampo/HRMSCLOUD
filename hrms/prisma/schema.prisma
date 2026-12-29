@@ -948,6 +948,8 @@ model JobPosting {
   duties         String? // what the person will do, one per line
   dutiesTl       String? // the same in Tagalog
   status         JobStatus    @default(OPEN)
+  ojt            Boolean      @default(false) // the OJT (trainee) version of a position: same road, applicants are tagged OJT
+  ojtGoalHours   Int? // goal hours every applicant of this job starts with
   createdById    String?
   applicants     Applicant[]
   exams          Exam[]
@@ -980,6 +982,8 @@ model Applicant {
   stage          ApplicantStage      @default(APPLIED)
   interviewAt    DateTime?
   orientationAt  DateTime? // orientation day: the applicant reads and signs the company policies
+  ojt            Boolean             @default(false) // on-the-job trainee: same road as everyone, tagged OJT
+  ojtGoalHours   Int? // productive hours the trainee must complete (e.g. 480); actual comes from the DTR after hire
   employeeId     String?             @unique // set when hired: the applicant became this employee
   employee       Employee?           @relation(fields: [employeeId], references: [id])
   profileId      String? // set when the person applied through the careers page (own account)

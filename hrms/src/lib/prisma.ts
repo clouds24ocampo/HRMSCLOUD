@@ -77,10 +77,11 @@ const extended = base.$extends({
   },
   query: {
     $allModels: gated,
-    $queryRaw: gated,
-    $queryRawUnsafe: gated,
-    $executeRaw: gated,
-    $executeRawUnsafe: gated,
+    // Top-level raw queries take a plain function; only $allModels takes { $allOperations }.
+    $queryRaw: gated.$allOperations,
+    $queryRawUnsafe: gated.$allOperations,
+    $executeRaw: gated.$allOperations,
+    $executeRawUnsafe: gated.$allOperations,
   },
   // Prisma's extension callback types disagree with a shared gate; the cast keeps TransactionClient assignable.
 } as never);

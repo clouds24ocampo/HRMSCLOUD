@@ -5,7 +5,7 @@ import { apache403Html, DECOY_HEADERS } from "@/lib/decoy";
 
 // Pages anyone may open. Signed-in users are sent to the dashboard by redirectIfSignedIn() in the page itself:
 // a cookie alone may be stale (expired, or revoked by a password change), and redirecting on it would loop.
-const PUBLIC = ["/", "/login", "/register", "/unavailable", "/careers", "/careers/register", "/careers/login"];
+const PUBLIC = ["/", "/login", "/register", "/unavailable", "/careers", "/careers/register", "/careers/login", "/presentation", "/how-it-works", "/presentation/Quantum-Cloud-HRMS-Presentation.pptx", "/presentation/Quantum-Cloud-HRMS-Presentation.pdf"];
 
 // Safe static public file extensions served from /public (dotfile & script probes are already rejected first).
 const SAFE_STATIC_EXT_RE = /\.(?:png|jpe?g|webp|gif|svg|ico|woff2?|ttf|css|js|map|webmanifest|txt)$/i;

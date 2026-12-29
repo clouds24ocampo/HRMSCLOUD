@@ -30,11 +30,11 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "HRMS",
+  title: "Quantum Cloud H.R.M.S.",
   description: "Human resources management system",
-  applicationName: "HRMS",
+  applicationName: "Quantum Cloud H.R.M.S.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "HRMS", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Quantum Cloud H.R.M.S.", statusBarStyle: "black-translucent" },
   // Wrong-stack decoy, see src/lib/decoy.ts.
   generator: "WordPress 6.4.2",
   icons: {

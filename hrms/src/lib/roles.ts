@@ -40,7 +40,7 @@ export const ROLE_SEED: { key: RoleKey; name: string; description: string }[] = 
   {
     key: ROLES.SUPER_ADMIN,
     name: "Super Admin",
-    description: "Full unrestricted administrative access to the entire HRMS platform and access control.",
+    description: "Full unrestricted administrative access to the entire Quantum Cloud H.R.M.S. platform and access control.",
   },
   {
     key: ROLES.EXECUTIVE,

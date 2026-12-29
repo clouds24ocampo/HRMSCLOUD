@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "HRMS",
-    short_name: "HRMS",
+    name: "Quantum Cloud H.R.M.S.",
+    short_name: "QC H.R.M.S.",
     description: "Human resources management system",
     start_url: "/login",
     scope: "/",

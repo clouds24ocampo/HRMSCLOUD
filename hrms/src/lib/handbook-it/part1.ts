@@ -19,10 +19,10 @@ This Handbook applies to every director, officer, employee (regular, probationar
 (a) This Handbook forms part of the terms and conditions of your work. It is read together with your employment contract, your confidentiality and intellectual property agreements, and the written policies the Company issues from time to time.
 (b) If this Handbook conflicts with a law, a DOLE regulation, or a more favorable term in your written contract, the law or the more favorable contract term prevails, and the rest of the Handbook remains in force.
 (c) This Handbook is not a promise of employment for any fixed period, and it does not limit the Company's right to manage its business (management prerogative), which the Company exercises in good faith and within the law.
-(d) The Company may add to, change or withdraw any part of this Handbook. Changes are announced in writing (including through the HRMS) and take effect on the date stated. Continued work after a change takes effect means you accept it, except where the law requires your separate consent.
+(d) The Company may add to, change or withdraw any part of this Handbook. Changes are announced in writing (including through the Quantum Cloud H.R.M.S.) and take effect on the date stated. Continued work after a change takes effect means you accept it, except where the law requires your separate consent.
 
 1.5 Your duty to read, ask and acknowledge
-You must read this Handbook, ask HR when something is unclear, and sign the acknowledgment in the HRMS. Not having read it is not a defense. The Company keeps your acknowledgment as proof that you received and understood it.
+You must read this Handbook, ask HR when something is unclear, and sign the acknowledgment in the Quantum Cloud H.R.M.S. Not having read it is not a defense. The Company keeps your acknowledgment as proof that you received and understood it.
 
 1.6 Definitions
 - "Company Systems": all computers, servers, cloud accounts, networks, Wi-Fi, software, email, messaging, storage, mobile devices, accounts and any other technology owned, leased, licensed or controlled by the Company or provided to you for work.
@@ -154,7 +154,7 @@ Before access to Company Systems is granted, you must have: signed the employmen
     slug: "hours-attendance",
     title: "5. Working Hours, Attendance and Time Records",
     content: `5.1 Normal hours
-The normal workday is eight (8) hours, excluding the meal break. Schedules are set by Management and may include shifts, including night shifts for operations teams (for example, the network operations center). Schedules are recorded in the HRMS.
+The normal workday is eight (8) hours, excluding the meal break. Schedules are set by Management and may include shifts, including night shifts for operations teams (for example, the network operations center). Schedules are recorded in the Quantum Cloud H.R.M.S.
 
 5.2 Meal and rest breaks
 A meal break of at least sixty (60) minutes is given and is not paid unless the Company decides otherwise or you must stay on duty. Short rest breaks (up to 20 minutes) are counted as working time. Weekly rest: at least 24 consecutive hours after six consecutive working days.
@@ -163,16 +163,16 @@ A meal break of at least sixty (60) minutes is given and is not paid unless the 
 Where the Company approves a flexible or compressed workweek, you must complete the required total hours, and the arrangement does not reduce your pay or statutory benefits. Management can end or change the arrangement for business needs with notice.
 
 5.4 Time stamps and the Daily Time Record (DTR)
-(a) Record your time in the HRMS: time in, meal out and in, and time out, at the start and end of each shift. The system records the time, device and, where the Company has notified you, location information.
+(a) Record your time in the Quantum Cloud H.R.M.S.: time in, meal out and in, and time out, at the start and end of each shift. The system records the time, device and, where the Company has notified you, location information.
 (b) Only you may record your own time. Recording time for another person, or asking another person to record yours, is dishonesty and a grave offense for both.
 (c) Falsifying a time record, location, or any attendance record is a grave offense.
-(d) If you forget to record, file a correction request in the HRMS with the reason. Your supervisor and HR review it.
+(d) If you forget to record, file a correction request in the Quantum Cloud H.R.M.S. with the reason. Your supervisor and HR review it.
 
 5.5 Tardiness and undertime
-Arriving late or leaving early is recorded. A short grace period may apply as stated in the HRMS settings. Repeated tardiness and undertime are handled under Chapter 11. Pay for time not worked is deducted according to law and company policy.
+Arriving late or leaving early is recorded. A short grace period may apply as stated in the Quantum Cloud H.R.M.S. settings. Repeated tardiness and undertime are handled under Chapter 11. Pay for time not worked is deducted according to law and company policy.
 
 5.6 Overtime
-(a) Overtime must be approved in advance in the HRMS by your supervisor unless it is an emergency. Work done without approval is not guaranteed overtime pay, but employees must still be paid for work the Company knowingly allowed. Unauthorized overtime may be subject to discipline.
+(a) Overtime must be approved in advance in the Quantum Cloud H.R.M.S. by your supervisor unless it is an emergency. Work done without approval is not guaranteed overtime pay, but employees must still be paid for work the Company knowingly allowed. Unauthorized overtime may be subject to discipline.
 (b) Overtime pay: at least 25% above the hourly rate on an ordinary working day. On rest days, special days and holidays, the higher rates provided by the Labor Code apply.
 (c) Night shift differential: employees who work between 10:00 PM and 6:00 AM receive at least an additional 10% of their regular wage for each hour of work in that period.
 (d) Managerial employees, certain field personnel, and others exempted by the Labor Code are not entitled to overtime, holiday and similar pay, as allowed by law.
@@ -184,13 +184,13 @@ Operations staff may be assigned on-call or standby duty. The Company decides in
 Regular holidays and special days follow the proclamations and DOLE rules. Holiday pay and premium pay are computed as the Labor Code and DOLE advisories require, and are shown in your payslip.
 
 5.9 Absences
-Report an absence to your supervisor as early as possible, and no later than the start of your shift unless it is impossible. File the leave in the HRMS. An absence without notice or approval is an unauthorized absence. Absence without leave for an extended period, or leaving the post without approval, may amount to abandonment of work, following the notice and due process steps in Chapter 11.`,
+Report an absence to your supervisor as early as possible, and no later than the start of your shift unless it is impossible. File the leave in the Quantum Cloud H.R.M.S. An absence without notice or approval is an unauthorized absence. Absence without leave for an extended period, or leaving the post without approval, may amount to abandonment of work, following the notice and due process steps in Chapter 11.`,
   },
   {
     slug: "pay-benefits",
     title: "6. Compensation, Payroll and Benefits",
     content: `6.1 Pay and pay periods
-Salaries are paid at least twice a month, within the schedule shown in the HRMS, by the means chosen by the Company (such as bank transfer). Your payslip shows gross pay, each deduction and net pay. You can check your payslip in the HRMS. Tell HR within 30 days if you see an error so it can be corrected.
+Salaries are paid at least twice a month, within the schedule shown in the Quantum Cloud H.R.M.S., by the means chosen by the Company (such as bank transfer). Your payslip shows gross pay, each deduction and net pay. You can check your payslip in the Quantum Cloud H.R.M.S. Tell HR within 30 days if you see an error so it can be corrected.
 
 6.2 Minimum wage and pay structure
 The Company pays at least the minimum wage that applies to its location under the Wage Orders. Pay may include basic salary, allowances, incentives and commissions as stated in your contract. Incentives, bonuses and allowances that are not required by law or contract are discretionary and are given on the terms announced.
@@ -226,10 +226,10 @@ Business expenses are reimbursed against receipts, within the budget and rules i
     slug: "leaves",
     title: "7. Leaves of Absence",
     content: `7.1 How to apply
-File every leave in the HRMS before the leave, except in emergencies, when you must tell your supervisor as early as possible and file as soon as you return. Approval depends on the leave type and the needs of the work. Leave for statutory reasons is granted as the law requires.
+File every leave in the Quantum Cloud H.R.M.S. before the leave, except in emergencies, when you must tell your supervisor as early as possible and file as soon as you return. Approval depends on the leave type and the needs of the work. Leave for statutory reasons is granted as the law requires.
 
 7.2 Leaves under company policy
-Vacation, sick and other leaves, their number, accrual, carry-over and cash conversion follow the Company's leave policy in the HRMS. Unused leaves convert to cash only as the policy or the law provides.
+Vacation, sick and other leaves, their number, accrual, carry-over and cash conversion follow the Company's leave policy in the Quantum Cloud H.R.M.S. Unused leaves convert to cash only as the policy or the law provides.
 
 7.3 Service incentive leave (SIL)
 Employees who have rendered at least one year of service are entitled to five (5) days of leave with pay each year, unless they already enjoy at least five (5) days of paid vacation leave under company policy. Unused SIL is convertible to cash at the end of the year.

@@ -42,7 +42,7 @@ export async function applyToJobs(jobIds: string[]): Promise<FormState> {
   const fresh = jobs.filter((j) => !had.has(j.id));
   if (fresh.length === 0) return { error: "You already applied for these positions." };
   await prisma.applicant.createMany({
-    data: fresh.map((j) => ({ organizationId: me.organizationId, jobId: j.id, profileId: profile.id, name: me.name, email: me.email, phone: profile.phone, source: "Careers page" })),
+    data: fresh.map((j) => ({ organizationId: me.organizationId, jobId: j.id, profileId: profile.id, name: me.name, email: me.email, phone: profile.phone, source: "Careers page", ojt: j.ojt, ojtGoalHours: j.ojtGoalHours })),
     skipDuplicates: true,
   });
   await shareGlobalAttempts(profile.id); // exams they already took that apply to every position carry over

@@ -33,6 +33,7 @@ import { asLang, type Answers } from "@/lib/exams";
 import { birthdayInfo } from "@/lib/birthday";
 import { BirthdayGreeting } from "@/components/BirthdayGreeting";
 import { decodeDecisionEnvelope, decodeMemoEnvelope, decodeRecipientResponse, MEMO_TYPE_META } from "@/lib/disciplinary-envelope";
+import { ojtPct, ojtProductiveMinutes } from "@/lib/ojt";
 import { DISCIPLINARY_STATUS_LABEL, getDisciplinaryStage } from "@/lib/disciplinary-types";
 
 const CHANGE_LABEL = { HIRED: "Hired", ASSIGNMENT: "Assignment changed", STATUS: "Status changed" } as const;
@@ -105,6 +106,9 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const own = e.id === mine.id;
   // Pay is personal: HR and the person themselves only.
   const breakdown = canPay || own ? await payBreakdown(me, mine.id, e.id, today, settings) : null;
+  // OJT trainee: productive hours since the hire date against the goal HR set at recruitment.
+  const ojt = await prisma.applicant.findFirst({ where: { employeeId: e.id, organizationId: me.organizationId, ojt: true, ojtGoalHours: { not: null } }, select: { ojtGoalHours: true } });
+  const ojtMinutes = ojt ? await ojtProductiveMinutes(me, mine.id, e.id, keyOfDbDate(e.hireDate), today, settings.timezone, settings.graceMinutes) : 0;
   const f201 = canDocs ? items201((await load201(me.organizationId, [e.id])).get(e.id)) : null;
 
   const pledge = e.userId
@@ -236,6 +240,17 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           </Link>
         ))}
       </nav>
+
+      {ojt && (
+        <Card>
+          <h2 className="mb-1 font-semibold">OJT hours <Badge>OJT</Badge></h2>
+          <p className="text-sm text-muted">Productive hours from the DTR since {fmt(e.hireDate)}.</p>
+          <p className="mt-2 text-sm"><span className="text-2xl font-bold">{(ojtMinutes / 60).toFixed(1)}</span> of {ojt.ojtGoalHours} hours · {Math.max(0, ojt.ojtGoalHours! - ojtMinutes / 60).toFixed(1)} h left</p>
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ojtPct(ojtMinutes, ojt.ojtGoalHours!)} aria-label="OJT hours completed" className="mt-2 h-2.5 overflow-hidden rounded-full bg-line">
+            <div className="h-full rounded-full bg-brand" style={{ width: `${ojtPct(ojtMinutes, ojt.ojtGoalHours!)}%` }} />
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>

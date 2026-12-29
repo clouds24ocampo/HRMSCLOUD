@@ -1440,3 +1440,14 @@ Use the following as the primary instruction for the HRMS coding agent:
 3. **Surgical Patching**: Modify only the precise lines required via surgical diffs. Avoid full-file rewrites.
 4. **Investigate First**: Understand architecture and dependencies before changing code.
 5. **Verify and Stop**: As soon as requirements, type checks, and tests pass, stop tool execution and conclude immediately without side-effect tasks.
+
+<!-- brain-pointer -->
+## Shared brain
+
+Shared notes, task list and project memory live in the Obsidian vault `C:\Users\Cloud\Documents\vibs\brain`.
+
+- `CLAUDE.md`: projects, paths and terms. Read it when a project name or term is unfamiliar.
+- `memory/`: longer notes per project, decisions, and `glossary.md`.
+- `TASKS.md`: the task list. Read and update it when the user talks about tasks.
+
+Save new decisions and project notes in `memory/` there, not in this folder.

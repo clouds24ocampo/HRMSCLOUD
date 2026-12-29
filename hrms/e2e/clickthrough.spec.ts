@@ -44,7 +44,7 @@ test("landing and login: every link goes where it says", async ({ page }) => {
   await go("Register your organization", /\/register$/, 1); // footer link
 
   await page.goto("/login");
-  await page.getByRole("link", { name: "HRMS" }).first().click();
+  await page.getByRole("link", { name: "Quantum Cloud H.R.M.S." }).first().click();
   await expect(page).toHaveURL(/localhost:\d+\/$/);
   await page.goto("/login");
   await page.getByRole("link", { name: "Register your organization" }).click();
@@ -87,7 +87,7 @@ test("register wizard: every category, every Back/Continue, header links", async
   await page.getByRole("link", { name: "Sign in" }).last().click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/register");
-  await page.getByRole("link", { name: "HRMS" }).click();
+  await page.getByRole("link", { name: "Quantum Cloud H.R.M.S." }).click();
   await expect(page).toHaveURL(/localhost:\d+\/$/);
 });
 

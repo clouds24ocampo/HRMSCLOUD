@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Alert } from "@/components/Fields";
 import { Card, buttonClass } from "@/components/ui";
@@ -31,6 +31,7 @@ export function ExamPlayer({ info }: { info: PlayerInfo }) {
   const [pending, startT] = useTransition();
   const leaving = useRef(false);
   const submitting = useRef(false);
+  const oathBox = useRef<HTMLInputElement>(null);
   const oath = OATH[lang];
 
   useEffect(() => {
@@ -57,13 +58,26 @@ export function ExamPlayer({ info }: { info: PlayerInfo }) {
     };
   }, [run, info.applicantId, info.examId]);
 
-  const begin = () => startT(async () => {
-    setError(undefined);
-    const r = await startExam(info.applicantId, info.examId, lang, !info.resumed && info.commitment && sworn);
-    if ("run" in r) setRun(r.run);
-    else if ("done" in r) router.replace("/apply");
-    else setError(r.error);
-  });
+  const begin = () => {
+    // The button is always there: pressed too early, it says what is missing and goes to the oath box.
+    if (info.commitment && !info.resumed && !sworn) {
+      setError(oath.need);
+      oathBox.current?.focus();
+      return;
+    }
+    startT(async () => {
+      setError(undefined);
+      try {
+        const r = await startExam(info.applicantId, info.examId, lang, !info.resumed && info.commitment && sworn);
+        if ("run" in r) setRun(r.run);
+        else if ("done" in r) router.replace("/apply");
+        else setError(r.error);
+      } catch (e) {
+        unstable_rethrow(e); // a redirect (signed out) is not an error
+        setError(lang === "tl" ? "Hindi masimulan ang exam. Suriin ang internet at subukan muli." : "Could not start the exam. Check your connection and try again.");
+      }
+    });
+  };
 
   if (left) return <p className="py-20 text-center text-muted" role="status">The exam screen was left. Returning to the start…</p>;
 
@@ -115,18 +129,16 @@ export function ExamPlayer({ info }: { info: PlayerInfo }) {
               <legend className="px-2 text-sm font-bold text-brand">{oath.title}</legend>
               <p className="text-sm leading-relaxed">{oath.text}</p>
               <label className="mt-3 flex cursor-pointer items-start gap-3 text-sm font-semibold">
-                <input type="checkbox" checked={sworn} onChange={(e) => setSworn(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]" />
+                <input ref={oathBox} type="checkbox" checked={sworn} onChange={(e) => { setSworn(e.target.checked); setError(undefined); }} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]" />
                 <span>{oath.check}</span>
               </label>
               {!sworn && <p className="mt-2 text-xs text-muted">{oath.need}</p>}
             </fieldset>
           )}
-          {(!info.commitment || r || sworn) && (
-            <div>
-              <button type="button" disabled={pending} onClick={begin} className={buttonClass}>{pending ? "Please wait…" : r ? (lang === "tl" ? "Magsimulang muli" : "Start again") : lang === "tl" ? "Simulan ang exam" : "Start the exam"}</button>
-              {error && <div className="mt-2"><Alert kind="error">{error}</Alert></div>}
-            </div>
-          )}
+          <div>
+            <button type="button" disabled={pending} onClick={begin} className={buttonClass}>{pending ? "Please wait…" : r ? (lang === "tl" ? "Magsimulang muli" : "Start again") : lang === "tl" ? "Simulan ang exam" : "Start the exam"}</button>
+            {error && <div className="mt-2"><Alert kind="error">{error}</Alert></div>}
+          </div>
         </div>
       </Card>
     </>

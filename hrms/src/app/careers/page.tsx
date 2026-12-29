@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { getUser } from "@/lib/auth";
 import { homeFor } from "@/lib/roles";
@@ -34,10 +35,11 @@ export default async function CareersPage() {
     <div className="min-h-dvh bg-white text-slate-900">
       <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <Link href="/careers" className="flex min-w-0 items-center gap-2 font-headline text-base font-medium text-brand sm:text-lg"><Logo className="h-7 w-7 shrink-0" /> <span className="truncate">{org?.name ?? "HRMS"}</span> <span className="hidden font-normal text-slate-400 sm:inline">Careers</span></Link>
+          <Link href="/" aria-label="Back to the main page" className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line transition hover:border-brand hover:text-brand sm:w-auto sm:grid-flow-col sm:gap-2 sm:px-4 sm:text-sm sm:font-medium"><ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Main page</span></Link>
+          <Link href="/careers" className="mr-auto flex min-w-0 items-center gap-2 font-headline text-xs font-medium leading-tight text-brand min-[360px]:text-sm sm:text-lg"><Logo className="h-7 w-7 shrink-0" /> <span className="sm:truncate">{org?.name ?? "Quantum Cloud H.R.M.S."}</span> <span className="hidden font-normal text-slate-400 sm:inline">Careers</span></Link>
           <nav className="flex shrink-0 items-center gap-2 text-sm font-medium">
             <a href="#positions" className="hidden rounded-full px-4 py-2 text-slate-600 hover:text-brand sm:block">Open positions</a>
-            <Link href={me ? homeFor(me.role.key) : "/careers/login"} className="whitespace-nowrap rounded-full border border-line px-4 py-2 transition hover:border-brand hover:text-brand">{!me ? "Applicant sign in" : applicant ? "My application" : "Back to workspace"}</Link>
+            <Link href={me ? homeFor(me.role.key) : "/careers/login"} className="whitespace-nowrap rounded-full border border-line px-4 py-2 transition hover:border-brand hover:text-brand">{!me ? <><span className="sm:hidden">Sign in</span><span className="hidden sm:inline">Applicant sign in</span></> :applicant ? "My application" : "Back to workspace"}</Link>
           </nav>
         </div>
       </header>
@@ -75,7 +77,7 @@ export default async function CareersPage() {
 
       <footer className="border-t border-line bg-slate-50">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-slate-500 sm:flex-row sm:px-6">
-          <p>&copy; {new Date().getFullYear()} {org?.name ?? "HRMS"}. We process your information under the Data Privacy Act of 2012 (RA 10173).</p>
+          <p>&copy; {new Date().getFullYear()} {org?.name ?? "Quantum Cloud H.R.M.S."}. We process your information under the Data Privacy Act of 2012 (RA 10173).</p>
           {!me && <Link href="/careers/login" className="font-semibold text-brand hover:underline">Already applied? Sign in</Link>}
         </div>
       </footer>

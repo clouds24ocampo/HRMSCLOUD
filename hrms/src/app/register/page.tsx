@@ -14,7 +14,7 @@ export default async function RegisterPage() {
       <HeroScene className="pointer-events-none absolute inset-0 -z-10 opacity-50" />
       <header className="mx-auto mb-10 flex max-w-5xl items-center justify-between rounded-full border border-white/10 bg-white/5 py-2 pr-2 pl-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-xl">
         <Link href="/" className="flex items-center gap-2 font-headline text-lg font-medium">
-          <Logo className="h-6 w-6 text-photon" /> HRMS
+          <Logo className="h-6 w-6 text-photon" /> Quantum Cloud H.R.M.S.
         </Link>
         <Link href="/login" className="rounded-full border border-white/20 bg-white/5 px-5 py-2.5 text-sm font-medium transition hover:bg-white/10">
           Sign in

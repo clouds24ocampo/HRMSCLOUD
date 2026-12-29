@@ -112,7 +112,7 @@ export function JamaiTeamConnector() {
               <Bot className="h-5 w-5 text-indigo-400" />
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold">
-                  <span>J.A.M.A.I · HRMS v3.0 Bridge</span>
+                  <span>J.A.M.A.I · Quantum Cloud H.R.M.S. v3.0 Bridge</span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] ${
                       online ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"
@@ -130,7 +130,7 @@ export function JamaiTeamConnector() {
               type="button"
               onClick={() => setOpen(false)}
               className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-              aria-label="Close J.A.M.A.I HRMS Bridge"
+              aria-label="Close J.A.M.A.I Quantum Cloud H.R.M.S. Bridge"
             >
               <X className="h-4 w-4" />
             </button>
@@ -167,8 +167,8 @@ export function JamaiTeamConnector() {
             <div className="flex flex-wrap gap-1.5">
               {[
                 { label: "DOLE Twin-Notice Check", agent: "qcc-legal-expert", q: "Explain the Philippine Labor Code Twin-Notice Rule for employee termination and exact deadlines." },
-                { label: "13th Month (PD 851)", agent: "qcc-legal-expert", q: "Explain Presidential Decree No. 851 (13th Month Pay) rules and exemptions for HRMS payroll." },
-                { label: "Payroll Finance Audit", agent: "qcc-financial-analyst", q: "Review our HRMS v3.0 payroll structure and suggest financial controls." },
+                { label: "13th Month (PD 851)", agent: "qcc-legal-expert", q: "Explain Presidential Decree No. 851 (13th Month Pay) rules and exemptions for Quantum Cloud H.R.M.S. payroll." },
+                { label: "Payroll Finance Audit", agent: "qcc-financial-analyst", q: "Review our Quantum Cloud H.R.M.S. v3.0 payroll structure and suggest financial controls." },
               ].map((chip) => (
                 <button
                   key={chip.label}
@@ -191,7 +191,7 @@ export function JamaiTeamConnector() {
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && sendToJamai()}
-                placeholder="Ask any of the 19 AIs about HRMS, PH Labor Law, payroll..."
+                placeholder="Ask any of the 19 AIs about Quantum Cloud H.R.M.S., PH Labor Law, payroll..."
                 className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
               />
               <button

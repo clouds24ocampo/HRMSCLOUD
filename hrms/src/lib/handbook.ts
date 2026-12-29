@@ -25,7 +25,7 @@ Every employee is requested to read, understand, and comply with the provisions 
 Full-time personnel render forty (40) to forty-eight (48) hours of work per week, arranged across operational shifts established by management.
 
 2. Daily Time Record (DTR):
-All employees must record their actual time on duty using the official HRMS Time Clock system.
+All employees must record their actual time on duty using the official Quantum Cloud H.R.M.S. Time Clock system.
 - Time In at the start of duty.
 - Meal Break (out and in) during the mandatory 60-minute unpaid lunch period.
 - Rest Breaks (15-minute paid rest intervals).
@@ -62,7 +62,7 @@ Any disciplinary action shall adhere strictly to statutory procedural due proces
     slug: "leaves-and-holidays",
     title: "4. Leaves & Holiday Entitlements",
     content: `1. Vacation & Sick Leaves:
-Regular employees accrue paid leave credits in accordance with company policy and length of tenure. All leave requests must be filed in advance via the HRMS Leave portal.
+Regular employees accrue paid leave credits in accordance with company policy and length of tenure. All leave requests must be filed in advance via the Quantum Cloud H.R.M.S. Leave portal.
 
 2. Statutory Leaves under Philippine Law:
 - 5 Days Service Incentive Leave (SIL)
@@ -114,14 +114,14 @@ Employees must avoid outside business interests, secondary employment, or financ
 In compliance with Republic Act No. 11058 (OSH Standards), all employees must maintain safe premises, report hazards, and participate in emergency drills.
 
 2. Calamity & Weather Disruptions:
-In cases of typhoons, floods, earthquakes, or power outages, employees may tag their status via the HRMS 'Issue / Weather' stamp button and coordinate with supervisors for safety.`,
+In cases of typhoons, floods, earthquakes, or power outages, employees may tag their status via the Quantum Cloud H.R.M.S. 'Issue / Weather' stamp button and coordinate with supervisors for safety.`,
   },
   {
     sortOrder: 8,
     slug: "separation-and-clearance",
     title: "8. Separation, Resignation & Exit Clearance",
     content: `1. Resignation Notice:
-Employees voluntarily resigning must submit at least thirty (30) days advance written notice through the HRMS portal to facilitate smooth handover.
+Employees voluntarily resigning must submit at least thirty (30) days advance written notice through the Quantum Cloud H.R.M.S. portal to facilitate smooth handover.
 
 2. Exit Clearance:
 Returning company-issued assets, equipment, keys, and settling outstanding cash advances qualifies the employee for their Final Pay and Certificate of Employment (COE) within thirty (30) days of separation.`,

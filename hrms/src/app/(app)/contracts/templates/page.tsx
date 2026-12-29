@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { TemplateStudio } from "./TemplateStudio";
 
 export const metadata = {
-  title: "Contract Template Studio & Inspector | Enterprise HRMS",
+  title: "Contract Template Studio & Inspector | Quantum Cloud H.R.M.S.",
 };
 
 export default async function ContractTemplatesPage() {

@@ -36,7 +36,7 @@ Philippine payroll and DOLE rules are built in as editable, dated rules (SSS/GSI
 
 ## Brand Commitments
 
-Product name is HRMS. No logo, brand voice or visual identity has been declared binding.
+Product name is Quantum Cloud H.R.M.S. No logo, brand voice or visual identity has been declared binding.
 
 ## Evidence on Hand
 

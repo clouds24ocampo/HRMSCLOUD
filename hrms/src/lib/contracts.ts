@@ -148,7 +148,7 @@ export async function signContract(contractId: string, employeeUserId: string, n
       status: "SIGNED",
       signedAt: new Date(),
       signatureIp: ip || null,
-      signatureNote: note?.trim() || "Signed electronically on HRMS",
+      signatureNote: note?.trim() || "Signed electronically on Quantum Cloud H.R.M.S.",
     },
   });
 

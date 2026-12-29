@@ -1,0 +1,90 @@
+[
+  { "type": "cover", "title": "One system for your people, time and pay", "lead": "Quantum Cloud H.R.M.S. Recruitment, attendance, projects, payroll and compliance for Philippine organizations.", "shot": "payroll" },
+  { "type": "cards", "title": "Separate tools cost money and trust", "lead": "What goes wrong with spreadsheets, a biometric box and chat apps", "items": [
+    ["Pay leaks out", "Proxy time-ins, forgotten log-outs and unapproved overtime reach payroll."],
+    ["Numbers get retyped", "Hours copied into Excel produce wrong rates, deductions and tax."],
+    ["Managers cannot see", "Nobody knows who is working, late, on break or blocked right now."],
+    ["Proof is missing", "Contracts and 201 files are scattered when an inspection or dispute comes."] ] },
+  { "type": "cards", "title": "One record from application to payslip", "lead": "Each step hands its data to the next, so nothing is encoded twice", "items": [
+    ["1. Hire", "Careers page, applicant pipeline, online exams, hire in one click."],
+    ["2. Onboard", "Contracts, handbook and policies signed online, 201 checklist, ID card."],
+    ["3. Track time", "Schedules, time stamps with GPS, overtime and leave approval."],
+    ["4. Deliver work", "Project boards, daily reports, performance reviews and training."],
+    ["5. Pay", "Cut-off payroll, Philippine deductions, approval, lock, proof of payment."],
+    ["6. Prove it", "Reports, exports and an audit log of who did what and when."] ] },
+  { "type": "cards", "title": "How it helps the business grow", "lead": "Time saved on paperwork goes back to customers and projects", "items": [
+    ["Hire faster and better", "One pipeline screens applicants with exams before you spend on onboarding."],
+    ["Add people without chaos", "Departments, positions, supervisors and custom roles keep authority clear."],
+    ["Deliver on time", "Project boards show blocked, overdue and stuck work early."],
+    ["Reach every worker", "Screens and documents can be switched to Tagalog."] ] },
+  { "type": "cards", "title": "How it saves money every cut-off", "lead": "Controls that stop overpayment before it happens", "items": [
+    ["Fewer proxy time-ins", "Password check before a stamp, GPS location, phone check for desktop stamps."],
+    ["No endless shifts", "A forgotten log-out is closed by the system; only the normal day is paid."],
+    ["Only approved overtime", "Overtime is paid after supervisor and HR approval."],
+    ["Pauses stay unpaid", "Unpaid breaks and issue stamps are left out of worked hours."],
+    ["Penalties from the record", "Late, undertime and missing stamps are deducted with the time shown."],
+    ["Fewer subscriptions", "Timekeeping, hiring, projects, chat, e-signing and payroll in one place."] ] },
+  { "type": "savings", "title": "Estimate your own savings", "lead": "An illustration. Put in your own numbers." },
+  { "type": "cards", "title": "How the data stays accurate", "lead": "Every peso can be traced back to a time stamp or an approval", "items": [
+    ["One calculation engine", "Dashboard, DTR, payslip and reports use the same rules. Default daily rate: monthly × 12 ÷ 313."],
+    ["History is kept", "Pay changes and corrections add new dated entries with a reason."],
+    ["Two-person payroll", "Whoever calculates cannot approve. Only the Super Admin can override, and the log shows it."],
+    ["Locked after finalize", "The database itself refuses changes to finalized payroll."] ] },
+  { "type": "cards", "title": "Philippine labor and tax rules", "lead": "Dated, editable tables. Your accountant confirms the rates in force.", "items": [
+    ["Contributions and tax", "SSS with WISP and EC, PhilHealth, Pag-IBIG and BIR withholding."],
+    ["Holidays and pay", "Regular and special holidays, 13th month pay and wage orders."],
+    ["Leave", "Service incentive leave, maternity, paternity, solo parent, VAWC and women's special leave."],
+    ["Reports", "BIR Form 2316 and contribution remittance exports."] ] },
+  { "type": "cards", "title": "Security and privacy", "lead": "Who can see what, and what proves it", "foot": "Tagalog translation uses an online translation service. Check your privacy policy before translating personal documents.", "items": [
+    ["Sign-in protection", "Three wrong passwords lock the account for 6, then 12, then 30 minutes."],
+    ["Second factor", "Accounts that run payroll or manage access must use an authenticator code."],
+    ["Company separation", "Database rules hide each organization's records from every other."],
+    ["Evidence", "Signatures with time and IP address, document hashes, and a log of who opened other people's 201 files."] ] },
+  { "type": "cards", "title": "Everyone sees only their part", "lead": "Ready-made roles, single permissions and your own custom roles", "items": [
+    ["Super Admin", "Company setup, accounts, roles and access."],
+    ["HR and Finance", "Employees, documents, time records, payroll and reports."],
+    ["Heads and Team Leaders", "Their team: schedules, approvals, reviews and projects."],
+    ["Employees", "Own time, payslips, requests, documents and tasks."],
+    ["Specialist roles", "Legal, IT, recruiter, auditor, training officer, intern and more."],
+    ["Applicants", "Careers page, exams, personal data sheet and contract signing."] ] },
+  { "type": "tabs", "title": "Home and your own records", "lead": "The first screen of the day", "rows": [
+    ["Home", "Today, attendance, announcements and pending actions", "Live view · Open DTR", "home"],
+    ["My Profile", "Details, government numbers, photo, signature, memos and ID", "Save my details · Save my numbers · Open PDS", "profile"],
+    ["DTR", "Clock in and out; day, week and month records", "Unlock · Time In · Download PDF · Download CSV", "dtr"],
+    ["Daily report", "What was done today, with manager feedback", "Send today's report · Post comment", "daily"] ] },
+  { "type": "tabs", "title": "People", "lead": "Who works here and how they are arranged", "rows": [
+    ["Employees", "Directory, job, supervisor, pay, tax and status", "+ Add Employee · Save details · Save pay rate", "employees"],
+    ["Organization", "Company profile, chart, teams, departments, positions", "Expand All · Add department · Add position", "organization"],
+    ["Recruitment", "Jobs, pipeline, exams, contracts and hiring", "Open the job · Set interview · Hire", "recruitment"],
+    ["Documents", "Handbook, contracts, policies and 201 files", "Acknowledge & Sign · Upload · Replace", "documents"],
+    ["Digital ID", "Front and back ID card; ID studio for HR", "Print ID Badge (CR80) · Save Design", "id"] ] },
+  { "type": "tabs", "title": "Time", "lead": "Plan the shift, record the time, check the place", "rows": [
+    ["Schedule", "Weekly and monthly shift planning, live roster", "Save regular schedule · Copy last week's changes", "schedule"],
+    ["Live GPS Map", "Where stamps happened; ask for a check-in", "Send GPS Check-In Request · Copy GPS", "location"],
+    ["Overtime", "Asked from DTR; supervisor then HR decides", "Request overtime · Approve · Reject", "overtime"],
+    ["Leave", "Leave types, credits and approval", "Apply for Credit · Approve · Reject", "leave"] ] },
+  { "type": "tabs", "title": "Work and pay", "lead": "Deliver the work, then pay for it correctly", "rows": [
+    ["WorkSync", "Project boards with six views", "New project · Add card · Add list", "worksync"],
+    ["Payroll", "Calculate, approve, lock and pay", "Calculate payroll · Approve · Finalize and lock · Mark all Paid", "payroll"],
+    ["My payslips", "Earnings, deductions and payment", "Print · Confirm receipt · Report problem", "payslips"],
+    ["Cash advance", "Request, decide, deduct on a cut-off", "Request cash advance · Confirm · Reject", "cashadvance"],
+    ["Incentives", "Award, accept, add to payroll", "Award Incentive · Confirm & Accept", "incentives"] ] },
+  { "type": "tabs", "title": "Growth and support", "lead": "Keep people growing and informed", "rows": [
+    ["Performance", "Self, manager and final review with goals", "Start the cycle · Add goal · Save", "performance"],
+    ["Learning", "Courses, enrollment and completion", "Add course · Enroll · Mark complete", "learning"],
+    ["Chat", "Messages, files, one-to-one voice and video calls", "Message · Send", "chat"],
+    ["HR requests", "Certificates, concerns and equipment", "Send to HR", "requests"],
+    ["Announcements", "Company-wide notices", "Post to everyone · Archive", "announcements"] ] },
+  { "type": "tabs", "title": "Reports and control", "lead": "Management's view, and control of the system", "rows": [
+    ["Reports", "Attendance, requirements, payroll and project reports", "Show · Download CSV", "reports"],
+    ["Settings", "Time zone, GPS rule, shifts, leave types and stamps", "Save work rules · Add shift · Add leave type", "settings"],
+    ["Users and Roles", "Accounts, passwords and permissions", "Add user · Reset password · Create role", "users"],
+    ["Audit log", "Who did what and when", "Filter", "audit"] ] },
+  { "type": "cards", "title": "See it in 15 minutes", "lead": "A suggested live demonstration", "items": [
+    ["0 to 3 minutes", "The problem and the savings."],
+    ["3 to 6 minutes", "Clock in, the GPS map and a project board."],
+    ["6 to 9 minutes", "Documents, signing and Tagalog translation."],
+    ["9 to 12 minutes", "Payroll: calculate, approve, finalize, mark all paid."],
+    ["12 to 15 minutes", "Reports, audit log, roles, then questions."],
+    ["Next step", "Try it with your own departments, shifts and pay rates."] ] }
+]

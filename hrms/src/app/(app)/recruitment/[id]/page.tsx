@@ -65,11 +65,11 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <Link href="/recruitment" className="text-sm font-medium text-muted hover:text-ink">← All jobs</Link>
+      <Link href={job.ojt ? "/recruitment/ojt" : "/recruitment"} className="text-sm font-medium text-muted hover:text-ink">← {job.ojt ? "OJT positions" : "All jobs"}</Link>
       <PageHeader
         title={job.title}
         subtitle={`${job.department?.name ?? "Any department"} · ${hired} of ${job.openings} filled`}
-        action={<div className="flex items-center gap-2"><Badge tone={job.status === "OPEN" ? "success" : "neutral"}>{job.status === "OPEN" ? "Open" : "Closed"}</Badge><JobStatusButton id={job.id} open={job.status === "OPEN"} /></div>}
+        action={<div className="flex items-center gap-2">{job.ojt && <Badge tone="brand">OJT · {job.ojtGoalHours} h</Badge>}<Badge tone={job.status === "OPEN" ? "success" : "neutral"}>{job.status === "OPEN" ? "Open" : "Closed"}</Badge><JobStatusButton id={job.id} open={job.status === "OPEN"} /></div>}
       />
       {(job.description || job.duties) && <Card><RoleInfo description={job.description} descriptionTl={job.descriptionTl} duties={job.duties} dutiesTl={job.dutiesTl} /></Card>}
       {required.length === 0 && (
@@ -80,7 +80,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 
       <Card>
         <h2 className="mb-3 text-lg font-semibold">Add an applicant</h2>
-        <AddApplicantForm jobId={job.id} />
+        <AddApplicantForm jobId={job.id} ojtJob={job.ojt} />
       </Card>
 
       <div className="space-y-6">
@@ -98,7 +98,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                     <ApplicantCard
                       key={a.id}
                       a={{
-                        id: a.id, name: a.name, email: a.email, phone: a.phone, source: a.source, stage: a.stage,
+                        id: a.id, name: a.name, email: a.email, phone: a.phone, source: a.source, stage: a.stage, ojt: a.ojt, ojtGoalHours: a.ojtGoalHours,
                         interviewAt: a.interviewAt ? when.format(a.interviewAt) : null,
                         notes: a.notes.map((n) => ({ id: n.id, text: n.text, at: when.format(n.createdAt) })),
                         hiring: hiringOf(a.id),

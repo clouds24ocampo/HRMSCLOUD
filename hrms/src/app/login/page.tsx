@@ -18,7 +18,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       top={
         <>
           <Link href="/" className="mb-10 flex items-center gap-2 font-headline text-lg font-medium text-brand">
-            <Logo className="h-6 w-6" /> HRMS
+            <Logo className="h-6 w-6" /> Quantum Cloud H.R.M.S.
           </Link>
           <h1 className="text-3xl font-semibold">Welcome back</h1>
           <p className="mt-2 mb-6 text-muted">Sign in to your HR workspace, or just time stamp.</p>
@@ -49,7 +49,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           mobileSrc="/hero/sculpture-light-mobile.webp"
           mobileDarkSrc="/hero/sculpture-dark-mobile.webp"
           headingFont="var(--font-display), Georgia, serif"
-          brand="HRMS"
+          brand="Quantum Cloud H.R.M.S."
           brandHref="/"
           navLinks={[]}
           navCta={{ label: "Back to home", href: "/" }}

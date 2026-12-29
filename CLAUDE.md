@@ -8,3 +8,14 @@ Rules:
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
 - A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
+
+<!-- brain-pointer -->
+## Shared brain
+
+Shared notes, task list and project memory live in the Obsidian vault `C:\Users\Cloud\Documents\vibs\brain`.
+
+- `CLAUDE.md`: projects, paths and terms. Read it when a project name or term is unfamiliar.
+- `memory/`: longer notes per project, decisions, and `glossary.md`.
+- `TASKS.md`: the task list. Read and update it when the user talks about tasks.
+
+Save new decisions and project notes in `memory/` there, not in this folder.

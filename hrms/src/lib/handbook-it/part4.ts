@@ -11,7 +11,7 @@ The Company is a corporation under the Revised Corporation Code (RA 11232). Its 
 
 23.2 Signing and commitment authority
 (a) Only authorized signatories sign contracts, quotations, purchase orders, statements of work, NDAs, data processing and data sharing agreements, loans, bank documents, government filings and settlements.
-(b) The approval limits (by amount and by type) are set by Management and published in the HRMS. If a transaction exceeds your limit, it must be approved by the next level.
+(b) The approval limits (by amount and by type) are set by Management and published in the Quantum Cloud H.R.M.S. If a transaction exceeds your limit, it must be approved by the next level.
 (c) Do not sign, accept click-through terms, agree in writing or verbally, or make promises on the Company's behalf unless you are authorized. A person who acts without authority may be held personally responsible, and may be disciplined.
 (d) Electronic signatures and electronic documents have legal effect (RA 8792). Use them only through approved tools.
 
@@ -113,13 +113,13 @@ The Company monitors its own systems and premises to protect people, customers' 
 
 26.2 What may be monitored
 - Company Systems: access and activity logs, use of email, chat and the internet on Company accounts, file access and transfers, endpoint and network security events, remote access, administrator actions, and software installed.
-- HRMS time stamps: time, device, network information and, where you were told, location information at the time of the stamp, to verify attendance. This is not continuous tracking.
+- Quantum Cloud H.R.M.S. time stamps: time, device, network information and, where you were told, location information at the time of the stamp, to verify attendance. This is not continuous tracking.
 - Premises: CCTV in entrances, corridors, server rooms, storage and other common areas, and access control records. There is no CCTV in restrooms, changing areas or other places where privacy is expected.
 - Calls: calls with customers may be recorded for quality and training, with notice to all the parties that the law requires, in line with the Anti-Wiretapping Act.
 - Company devices: the Company may inspect devices that it owns, and the data on them, with the Chapter 23 and Chapter 13 safeguards.
 
 26.3 What is not done
-The Company does not secretly record private conversations, does not read personal accounts that you access on personal devices, does not monitor your private life or off-duty activities, and does not track location outside the HRMS time-stamp function and systems that you were told about. Personal messages sent on Company Systems may be seen incidentally, so please do not use them for private matters.
+The Company does not secretly record private conversations, does not read personal accounts that you access on personal devices, does not monitor your private life or off-duty activities, and does not track location outside the Quantum Cloud H.R.M.S. time-stamp function and systems that you were told about. Personal messages sent on Company Systems may be seen incidentally, so please do not use them for private matters.
 
 26.4 Transparency and consent
 This chapter and the Privacy Notice for Employees are the notice of monitoring. By acknowledging this Handbook, you confirm that you received it, and, to the extent consent is required, you consent to the monitoring described here for the purposes stated. This does not waive any right that the law gives you.
@@ -213,7 +213,7 @@ Carry out a post-incident review, record the cause, the effect on customers, and
 This Handbook takes effect on the date that Management announces and replaces earlier handbooks and policies on the same subjects, without reducing any benefit that has become an established company practice or that the law protects.
 
 30.2 Review and changes
-The Handbook is reviewed at least once a year, and when laws or the business change. Management may revise it with notice to employees through the HRMS or in writing. Material changes may need a new acknowledgment.
+The Handbook is reviewed at least once a year, and when laws or the business change. Management may revise it with notice to employees through the Quantum Cloud H.R.M.S. or in writing. Material changes may need a new acknowledgment.
 
 30.3 Interpretation and conflicts
 HR, with the advice of Legal, interprets this Handbook. In case of doubt about a rule that affects employees, the doubt is resolved in favor of labor as the law provides. If a provision conflicts with a law, a DOLE regulation, or a more favorable term in your contract, the law or the more favorable term prevails.
@@ -235,9 +235,9 @@ Emergency (Philippines): 911
 Contact HR to correct any detail above.
 
 30.7 Employee acknowledgment and consent
-Every employee acknowledges this Handbook in the HRMS. The acknowledgment states:
+Every employee acknowledges this Handbook in the Quantum Cloud H.R.M.S. The acknowledgment states:
 "I received and read the Company Handbook. I understand it and agree to follow it, including the rules on confidentiality, intellectual property, information security, acceptable use, data privacy and monitoring. I understand that I can ask HR any question about it, that violations may lead to discipline up to dismissal and to legal action, and that my duties of confidentiality and respect for the Company's intellectual property continue after my employment ends. I have received the Privacy Notice for Employees, and I understand how my Personal Data is processed, including the monitoring in Chapter 26, and I consent where consent is needed. I understand that nothing in this acknowledgment takes away the rights that the law gives me."
-Your acknowledgment is recorded in the HRMS with the date. New hires acknowledge during onboarding, and everyone acknowledges again when HR announces a material update.`,
+Your acknowledgment is recorded in the Quantum Cloud H.R.M.S. with the date. New hires acknowledge during onboarding, and everyone acknowledges again when HR announces a material update.`,
   },
   {
     slug: "appendix-offenses",
@@ -319,7 +319,7 @@ Why we use it: to recruit and hire; to run payroll and pay benefits and taxes; t
 
 Legal basis: your employment contract; our legal obligations; our legitimate interests, which do not override your rights; and your consent where it is needed, which you may withdraw (this may affect some services).
 
-Who receives it: HR, payroll and your managers (as needed); government agencies; banks, HMO and insurance providers; background-check, payroll, cloud, HRMS and IT service providers that act on our instructions and are bound by contracts; customers (limited work-related details such as your name and role, where contracts require them); auditors and legal advisers; and courts and law enforcement when the law requires it. We do not sell your data.
+Who receives it: HR, payroll and your managers (as needed); government agencies; banks, HMO and insurance providers; background-check, payroll, cloud, Quantum Cloud H.R.M.S. and IT service providers that act on our instructions and are bound by contracts; customers (limited work-related details such as your name and role, where contracts require them); auditors and legal advisers; and courts and law enforcement when the law requires it. We do not sell your data.
 
 Transfers: some providers store data outside the Philippines. We require safeguards that meet the Data Privacy Act.
 
