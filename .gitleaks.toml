@@ -10,3 +10,6 @@ paths = [
   '''(^|/)node_modules/''',
   '''(^|/)\.next/''',
 ]
+
+# Public test vector from RFC 6238 (the text "12345678901234567890"), used in hrms/src/lib/totp.test.ts.
+regexes = ['''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''']
