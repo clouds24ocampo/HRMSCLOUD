@@ -6,7 +6,7 @@ import { homeFor } from "@/lib/roles";
 import { redirect } from "next/navigation";
 import { careersOrg, openJobs } from "@/lib/applicants";
 import { isDbDown } from "@/lib/db-health";
-import { orgContext } from "@/lib/tenant";
+import { enterOrg } from "@/lib/tenant";
 import { CareersBoard } from "./CareersBoard";
 
 const STEPS = [
@@ -24,7 +24,7 @@ export default async function CareersPage() {
   let jobs: Awaited<ReturnType<typeof openJobs>> = [];
   try {
     org = await careersOrg();
-    if (org) orgContext.enterWith(org.id);
+    if (org) enterOrg(org.id);
     jobs = org ? await openJobs(org.id) : [];
   } catch (e) {
     if (isDbDown(e)) redirect("/unavailable");

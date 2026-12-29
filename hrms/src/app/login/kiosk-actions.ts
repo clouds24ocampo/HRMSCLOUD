@@ -10,6 +10,7 @@ import { DB_DOWN_MESSAGE, isDbDown } from "@/lib/db-health";
 import { isLimited, LOGIN_MAX_TRIES, recordHit, recordLoginFailure } from "@/lib/rate-limit";
 import { ANON_LOCKED, anonLockMessage, clearWrongPasswords, recordWrongPassword } from "@/lib/account-lock";
 import { getOrgSettings } from "@/lib/settings";
+import { enterOrg } from "@/lib/tenant";
 import { applyStamp, parseStampInput, type ClockResult, type StampInput } from "@/lib/stamp";
 
 // Time stamp from the login page: employee number + password, no sign-in, no session. The password is checked again on
@@ -51,6 +52,7 @@ async function verify(idNo: unknown, password: unknown) {
   }
   if (hits.length > 1) return { error: "This ID number and password match more than one account. Please contact HR." } as const;
   const c = hits[0].c!;
+  enterOrg(c.organizationId);
   await clearWrongPasswords(c.user!.id);
   if (c.user!.mustChangePassword) return { error: "Sign in once and choose your own password first. Then you can time stamp from here." } as const;
   return { employee: c, userId: c.user!.id, org: c.organization.name } as const;

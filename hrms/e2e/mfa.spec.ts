@@ -36,7 +36,8 @@ test("an administrator sets up the authenticator and needs it at every sign-in",
   await page.getByLabel("6-digit code").fill(right === "000000" ? "111111" : "000000");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("That code is not right.")).toBeVisible();
-  await page.getByLabel("6-digit code").fill(totpCode(secret));
+  const used = totpCode(secret);
+  await page.getByLabel("6-digit code").fill(used);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Save these backup codes" })).toBeVisible();
   await page.getByRole("link", { name: "Continue" }).click();
@@ -44,7 +45,10 @@ test("an administrator sets up the authenticator and needs it at every sign-in",
 
   await page.context().clearCookies();
   await signIn();
-  await page.getByLabel("6-digit code").fill(totpCode(secret));
+  await page.getByLabel("6-digit code").fill(used);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("already used")).toBeVisible();
+  await page.getByLabel("6-digit code").fill(totpCode(secret, Date.now() + 30_000)); // the next code; one step early is accepted
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 });

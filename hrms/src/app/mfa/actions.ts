@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { tooManyAttempts } from "@/lib/rate-limit";
 import { homeFor } from "@/lib/roles";
 import { markMfaVerified } from "@/lib/session";
-import { backupCodes, hashBackupCode, openSecret, sealSecret, totpMatches } from "@/lib/totp";
+import { backupCodes, hashBackupCode, openSecret, sealSecret, totpStep } from "@/lib/totp";
 
 export type MfaState = { error?: string; codes?: string[] } | undefined;
 
@@ -35,7 +35,14 @@ export async function confirmMfa(_: MfaState, form: FormData): Promise<MfaState>
   const code = String(form.get("code") ?? "");
   const usedBackup = backupHit(user.totpBackupHashes, code);
   const secret = openSecret(user.totpSecret);
-  if (!totpMatches(secret, code) && !usedBackup) {
+  const step = totpStep(secret, code);
+  // One conditional update decides, so the same code cannot pass twice, not even in two requests at once.
+  const fresh = step !== null && (await prisma.user.updateMany({
+    where: { id: user.id, OR: [{ totpLastStep: null }, { totpLastStep: { lt: step } }] },
+    data: { totpLastStep: step },
+  })).count === 1;
+  if (step !== null && !fresh) return { error: "That code was already used. Wait for the next one." };
+  if (!fresh && !usedBackup) {
     await audit(user.id, "mfa.failed", "User", user.id, undefined, user.organizationId);
     return { error: "That code is not right." };
   }

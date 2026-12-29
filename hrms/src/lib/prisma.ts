@@ -2,11 +2,11 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import { config } from "@/lib/config";
-import { orgContext } from "@/lib/tenant";
+import { currentOrg } from "@/lib/tenant";
 
 // Reuse one client across dev hot-reloads, but refresh if new models were generated.
 const g = globalThis as unknown as { prismaBase?: PrismaClient; prismaRev?: number };
-const REV = 5;
+const REV = 6;
 
 if (g.prismaBase && g.prismaRev !== REV) g.prismaBase = undefined;
 
@@ -38,7 +38,7 @@ function tenantPool(connectionString: string) {
   };
 
   pool.connect = ((cb?: (err: Error | undefined, client: pg.PoolClient, done: (err?: Error) => void) => void) => {
-    const orgId = orgContext.getStore();
+    const orgId = currentOrg();
     if (typeof cb === "function") {
       return origConnect((err: Error | undefined, client: pg.PoolClient, done: (err?: Error) => void) => {
         if (err || !client) return cb(err, client, done);

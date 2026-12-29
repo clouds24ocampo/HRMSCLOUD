@@ -165,6 +165,7 @@ test("phone: bottom nav and sign out work", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   const nav = page.locator("nav:visible");
+  await page.waitForLoadState("load"); // a tap before the page scripts run does nothing
   await nav.getByRole("button", { name: "More" }).click(); // Users sits behind More on a phone
   await page.getByRole("dialog", { name: "All pages" }).getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);

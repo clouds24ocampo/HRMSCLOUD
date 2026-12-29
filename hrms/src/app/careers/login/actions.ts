@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
+import { enterOrg } from "@/lib/tenant";
 import { createSoleSession, deleteSession } from "@/lib/session";
 import { isCookieSecure, SESSION_COOKIE } from "@/lib/auth";
 import { isLimited, LOGIN_MAX_TRIES, recordHit, recordLoginFailure } from "@/lib/rate-limit";
@@ -62,6 +63,7 @@ async function inner(_: FormState, form: FormData): Promise<FormState> {
     return { error: WRONG };
   }
 
+  enterOrg(user.organizationId);
   await clearWrongPasswords(user.id);
   const { token, expiresAt, revoked } = await createSoleSession(user.id);
   (await cookies()).set(SESSION_COOKIE, token, {

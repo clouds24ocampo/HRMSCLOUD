@@ -45,15 +45,16 @@ export function totpCode(secret: string, at = Date.now()): string {
   return String(bin % 1_000_000).padStart(6, "0");
 }
 
-export function totpMatches(secret: string, code: string, at = Date.now()): boolean {
+// The 30-second step the code belongs to, or null when it is wrong. The caller refuses a step that was used before.
+export function totpStep(secret: string, code: string, at = Date.now()): number | null {
   const cleaned = code.replace(/\s/g, "");
-  if (!/^\d{6}$/.test(cleaned)) return false;
+  if (!/^\d{6}$/.test(cleaned)) return null;
   const given = Buffer.from(cleaned);
   for (const skew of [-1, 0, 1]) {
     const expected = Buffer.from(totpCode(secret, at + skew * 30_000));
-    if (expected.length === given.length && timingSafeEqual(expected, given)) return true;
+    if (expected.length === given.length && timingSafeEqual(expected, given)) return Math.floor(at / 1000 / 30) + skew;
   }
-  return false;
+  return null;
 }
 
 export function sealSecret(plain: string): string {

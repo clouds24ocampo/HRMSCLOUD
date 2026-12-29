@@ -127,6 +127,7 @@ model User {
   totpSecret         String?
   totpEnabled        Boolean              @default(false)
   totpBackupHashes   String[]             @default([])
+  totpLastStep       Int? // 30-second step of the last code used: a code never works twice
   sessions           Session[]
   employee           Employee?
   notifications      Notification[]

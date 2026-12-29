@@ -12,7 +12,7 @@ import { ANON_LOCKED, anonLockMessage, clearWrongPasswords, recordWrongPassword 
 import { findLoginUser } from "@/lib/login-user";
 import { homeFor } from "@/lib/roles";
 import { needsMfa } from "@/lib/mfa";
-import { orgContext } from "@/lib/tenant";
+import { enterOrg } from "@/lib/tenant";
 import { effectivePerms } from "@/lib/permissions";
 import { DB_DOWN_MESSAGE, isDbDown } from "@/lib/db-health";
 
@@ -81,7 +81,7 @@ async function loginInner(_: FormState, form: FormData): Promise<FormState> {
     return { error: "This sign-in is for staff. Applicants sign in on the careers page." };
   }
 
-  orgContext.enterWith(user.organizationId);
+  enterOrg(user.organizationId);
   await clearWrongPasswords(user.id); // the address counter stays: one good password must not reset guesses against other accounts
 
   const privileged = needsMfa(effectivePerms(user.role, user.grants, user.revokes), user.totpEnabled);

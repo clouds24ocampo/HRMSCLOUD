@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db-client";
 import { prisma } from "./prisma";
-import { orgContext } from "./tenant";
+import { workAsyncStorage, type WorkStore } from "next/dist/server/app-render/work-async-storage.external";
+import { enterOrg, orgContext } from "./tenant";
 import { ROLES } from "./roles";
 
 const stamp = Date.now();
@@ -36,6 +37,14 @@ describe("tenant row policies", () => {
       tx.user.findMany({ where: { id: { in: [userA, userB] } }, select: { id: true } }),
     );
     expect(txRows.map((r) => r.id)).toEqual([userA]);
+  });
+
+  // The same shape as requireUser(): the company is set deep inside an awaited function, the query runs in its caller.
+  it("the company set by the sign-in check applies to the page that called it, and only to that request", async () => {
+    const count = () => prisma.user.count({ where: { id: { in: [userA, userB] } } });
+    const signInCheck = async (org: string) => { await new Promise((r) => setTimeout(r, 2)); enterOrg(org); };
+    const request = (org?: string) => orgContext.exit(() => workAsyncStorage.run({} as WorkStore, async () => { if (org) await signInCheck(org); return await count(); }));
+    expect(await Promise.all([request(orgA), request(), request(orgB)])).toEqual([1, 2, 1]);
   });
 
   // Requests overlap in real life: each must see its own company only, whatever the others are doing.

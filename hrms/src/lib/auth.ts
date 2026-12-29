@@ -7,7 +7,7 @@ import { canAccessPath, type Perm } from "@/lib/permissions";
 import { isDbDown } from "@/lib/db-health";
 import { config } from "@/lib/config";
 import { mfaPending } from "@/lib/mfa";
-import { orgContext } from "@/lib/tenant";
+import { enterOrg } from "@/lib/tenant";
 
 // Named like a PHP session on purpose: wrong-stack decoy for scanners (see src/lib/decoy.ts).
 export const SESSION_COOKIE = "PHPSESSID";
@@ -24,7 +24,7 @@ export const getUser = cache(async () => {
   if (!token) return null;
   try {
     const user = await findSession(token);
-    if (user) orgContext.enterWith(user.organizationId);
+    if (user) enterOrg(user.organizationId);
     return user;
   } catch (e) {
     if (isDbDown(e)) redirect("/unavailable"); // a clear page, not a stack trace
