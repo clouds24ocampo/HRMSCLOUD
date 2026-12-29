@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { tooManyAttempts } from "@/lib/rate-limit";
 import { homeFor } from "@/lib/roles";
 import { markMfaVerified } from "@/lib/session";
-import { backupCodes, hashBackupCode, openSecret, totpMatches } from "@/lib/totp";
+import { backupCodes, hashBackupCode, openSecret, sealSecret, totpMatches } from "@/lib/totp";
 
 export type MfaState = { error?: string; codes?: string[] } | undefined;
 
@@ -34,7 +34,8 @@ export async function confirmMfa(_: MfaState, form: FormData): Promise<MfaState>
 
   const code = String(form.get("code") ?? "");
   const usedBackup = backupHit(user.totpBackupHashes, code);
-  if (!totpMatches(openSecret(user.totpSecret), code) && !usedBackup) {
+  const secret = openSecret(user.totpSecret);
+  if (!totpMatches(secret, code) && !usedBackup) {
     await audit(user.id, "mfa.failed", "User", user.id, undefined, user.organizationId);
     return { error: "That code is not right." };
   }
@@ -56,6 +57,8 @@ export async function confirmMfa(_: MfaState, form: FormData): Promise<MfaState>
       data: { totpBackupHashes: user.totpBackupHashes.filter((h) => h !== hashed) },
     });
   }
+  // Always leave the secret sealed with the current TOTP_KEY.
+  await prisma.user.update({ where: { id: user.id }, data: { totpSecret: sealSecret(secret) } });
   await markMfaVerified(token);
   await audit(user.id, user.totpEnabled ? "mfa.verified" : "mfa.enabled", "User", user.id, undefined, user.organizationId);
   if (codes) return { codes };

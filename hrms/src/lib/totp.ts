@@ -73,8 +73,8 @@ export function openSecret(sealed: string): string {
   try {
     return open(keyBytes());
   } catch (e) {
-    // Set up on this machine before TOTP_KEY existed: still readable, so nobody is locked out when the key is added.
-    if (process.env.TOTP_KEY) return open(devKey());
+    // Set up in development before TOTP_KEY existed. Never in production: this key is public. The next sign-in seals it again (confirmMfa).
+    if (process.env.NODE_ENV !== "production" && process.env.TOTP_KEY) return open(devKey());
     throw e;
   }
 }
